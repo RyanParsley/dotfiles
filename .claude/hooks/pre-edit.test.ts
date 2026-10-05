@@ -1,0 +1,75 @@
+import { describe, expect, test } from "bun:test";
+import { runHook, tempDir, write } from "./test-support.test.ts";
+
+const edit = (filePath: string, extra: Record<string, unknown> = {}) =>
+  runHook("pre-edit.ts", {
+    hook_event_name: "PreToolUse",
+    tool_name: "Edit",
+    tool_input: { file_path: filePath, old_string: "a", new_string: "b", ...extra },
+    cwd: tempDir(),
+  });
+
+const writeTool = (filePath: string, content: string) =>
+  runHook("pre-edit.ts", {
+    hook_event_name: "PreToolUse",
+    tool_name: "Write",
+    tool_input: { file_path: filePath, content },
+    cwd: tempDir(),
+  });
+
+describe("test surface", () => {
+  test("blocks Rust source in a crate with no tests", () => {
+    const crate = tempDir();
+    write(crate, "Cargo.toml", "[package]\n");
+    const run = writeTool(write(crate, "src/lib.rs", ""), "fn f() {}\n");
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("No test surface");
+  });
+
+  test("allows Rust source when the crate has integration tests", () => {
+    const crate = tempDir();
+    write(crate, "Cargo.toml", "[package]\n");
+    write(crate, "tests/it.rs", "#[test] fn t() {}\n");
+    expect(edit(write(crate, "src/lib.rs", "fn f() {}\n")).code).toBe(0);
+  });
+});
+
+describe("language", () => {
+  test("blocks prose that assigns mental states to software", () => {
+    const run = writeTool(`${tempDir()}/notes.md`, "Claude thinks the tests pass.");
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("Language check");
+  });
+
+  test("allows prose that describes observable operations", () => {
+    expect(writeTool(`${tempDir()}/notes.md`, "I ran the tests; 12 passed.").code).toBe(0);
+  });
+});
+
+describe("file size", () => {
+  const lines = (count: number) => "x\n".repeat(count);
+
+  // Go is code the TDD guard doesn't police, so these cases isolate the size check.
+  test("blocks editing an existing code file over 300 lines", () => {
+    const run = edit(write(tempDir(), "big.go", lines(301)));
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("exceeds 300 lines");
+  });
+
+  test("allows editing a code file at the limit", () => {
+    expect(edit(write(tempDir(), "ok.go", lines(299))).code).toBe(0);
+  });
+
+  test("allows creating a new file", () => {
+    expect(writeTool(`${tempDir()}/new.go`, "x\n").code).toBe(0);
+  });
+
+  test("skips vendored files", () => {
+    expect(edit(write(tempDir(), "node_modules/pkg/big.go", lines(400))).code).toBe(0);
+  });
+
+  test("does not apply to Markdown or other non-code files", () => {
+    expect(edit(write(tempDir(), "guide.md", lines(400))).code).toBe(0);
+    expect(edit(write(tempDir(), "data.json", lines(400))).code).toBe(0);
+  });
+});
