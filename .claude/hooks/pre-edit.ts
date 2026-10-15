@@ -6,7 +6,7 @@
  *   intent of file-size-guard in Pi and OpenCode. Both originals joined the
  *   session directory onto the tool's absolute path, so they never matched.
  * - TDD guard: reuses tdd-enforcement.ts from the Pi extensions.
- * - Language guard: reuses llm-language-guard's checker on prose files, the
+ * - Anthropomorphism guard: reuses anthropomorphism-guard's checker on prose files, the
  *   same scope as its OpenCode adapter (.md, .mdx, .txt).
  *
  * Exit 2 blocks the tool call and shows stderr to the model.
@@ -17,7 +17,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const tdd = await import(join(homedir(), "dotfiles/pi-common/.pi/agent/extensions/tdd-enforcement.ts"));
-const language = await import(join(homedir(), "Notes/Tools/llm-language-guard/src/check.mjs"));
+const language = await import(join(homedir(), "Projects/anthropomorphism-guard/src/check.mjs"));
 
 const PROSE_FILE = /\.(?:md|mdx|txt)$/i;
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Claude Code MessageDisplay and Stop hook — the reply half of
- * llm-language-guard, which Pi enforces by masking a flagged reply.
+ * anthropomorphism-guard, which Pi applies to completed replies.
  *
  * - MessageDisplay: a streamed batch with findings is replaced on screen by the
  *   checker's WITHHELD notice. Display-only: the transcript keeps the text.
@@ -15,7 +15,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const language = await import(join(homedir(), "Notes/Tools/llm-language-guard/src/check.mjs"));
+const language = await import(join(homedir(), "Projects/anthropomorphism-guard/src/check.mjs"));
 
 type Finding = { rule: string; text: string; suggestion: string };
 
