@@ -2,6 +2,20 @@
 {
   nixpkgs.hostPlatform = "aarch64-darwin";
   nixpkgs.config.allowUnfree = true;
+  nixpkgs.overlays = [
+    (_final: prev: {
+      zathuraPkgs = prev.zathuraPkgs.overrideScope (_zfinal: zprev: {
+        zathura_core = zprev.zathura_core.overrideAttrs (old: {
+          # nixpkgs skips Darwin checks, but Meson still requires their display
+          # servers unless these features are explicitly disabled.
+          mesonFlags = (old.mesonFlags or [ ]) ++ [
+            "-Dtests-x11=disabled"
+            "-Dtests-wayland=disabled"
+          ];
+        });
+      });
+    })
+  ];
 
   system.primaryUser = "ryan";
   environment.variables.PKG_CONFIG_PATH = "${pkgs.imagemagick.dev}/lib/pkgconfig";
