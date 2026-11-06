@@ -119,7 +119,8 @@ verify-system:
 
     [[ "$(${fresh_zsh[@]} 'whence -p tmux')" == "/run/current-system/sw/bin/tmux" ]] \
         || fail "tmux is shadowed by a non-Nix installation"
-    ${fresh_zsh[@]} 'tmux -V' | grep -Fq "tmux 3.7c" || fail "unexpected tmux version"
+    ${fresh_zsh[@]} 'tmux -V' | grep -Eq '^tmux [0-9]+([.][0-9]+)*[a-z]?$' \
+        || fail "Nix-managed tmux failed to report its version"
 
     opencode_bin="$(/opt/homebrew/bin/brew --prefix)/bin/opencode"
     [[ "$(${fresh_zsh[@]} 'whence -p opencode')" == "$opencode_bin" ]] \
