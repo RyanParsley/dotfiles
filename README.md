@@ -30,6 +30,49 @@ In an effort to simplify my dotfile game, I've moved to a stow + nix-darwin appr
    cd ~/dotfiles && stow ghostty nvim yazi
    ```
 
+## Temporary cargo-llvm-cov pin
+
+The main nixpkgs input stays on unstable. Only `cargo-llvm-cov` comes from
+`nixpkgs-cargo-llvm-cov`, pinned to the previous nixpkgs revision. Its package
+tests remain enabled. The unmodified package at nixpkgs
+`6dadaf4375be35033e1c84395adbd53ff5fded96` fails on Apple Silicon because
+coverage-instrumented test binaries crash with SIGSEGV.
+
+`darwin/cargo-llvm-cov.nix` compares the unmodified upstream derivation against
+the known-broken derivation. A changed package, dependency or toolchain stops
+system evaluation with removal instructions, even if the package version stays
+the same. This is a review trigger, not proof that upstream is fixed.
+
+```bash
+# Verify the selected package, coverage output and guard behavior.
+just check-cargo-llvm-cov
+
+# Bypass the pin and guard, build upstream and generate real coverage.
+# Expected to fail while the upstream package is broken.
+just check-cargo-llvm-cov-upstream
+```
+
+Both coverage checks use the Rust and LLVM tools from their respective nixpkgs
+revision, in an isolated Nix build with an offline, dependency-free Rust fixture.
+They build and test the fixture, then require a coverage report with measured
+lines and 100% line coverage. This does not certify every project-specific Rust
+or LLVM toolchain installed through rustup or mise.
+
+When the guard fires:
+
+1. Run `just check-cargo-llvm-cov-upstream`. It remains evaluable even when the
+   guard rejects the system configuration.
+2. If it passes, restore `pkgs.cargo-llvm-cov` in `darwin/core.nix`. Remove
+   `darwin/cargo-llvm-cov.nix`, the `nixpkgs-cargo-llvm-cov` input, `coveragePkgs`,
+   `selectCargoLlvmCov`, `cargoLlvmCov`, and the guard check from `flake.nix`.
+   Point the normal coverage check at the main `pkgs` instead. Remove the
+   temporary package outputs, upstream recipe and this section. Run
+   `nix flake lock` to prune the unused input, then `just check-cargo-llvm-cov`
+   and a nix-darwin build before switching. Update the normal recipe to omit
+   the removed guard check.
+3. If it still fails, record the new failure in the selector before updating
+   `brokenDrv`. Do not automatically accept a new derivation or disable tests.
+
 ## Mac only symlink for nushell support
 So long as [this is open], you'll need to create a symlink if you want to keep nushell config in your home directory instead of Application Support. I didn't link the folder because I don't want to share history.txt.
 

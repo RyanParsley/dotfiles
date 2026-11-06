@@ -47,6 +47,14 @@ update:
     brew upgrade
     cargo install-update -a
 
+# Verify the pinned coverage tool with its matching Nix Rust/LLVM toolchain
+check-cargo-llvm-cov:
+    nix build --no-link --print-out-paths -L '.#checks.aarch64-darwin.cargo-llvm-cov' '.#checks.aarch64-darwin.cargo-llvm-cov-guard'
+
+# Bypass the workaround and test whether upstream is ready to replace it
+check-cargo-llvm-cov-upstream:
+    nix build --no-link --print-out-paths -L '.#cargo-llvm-cov-upstream-check'
+
 # Verify the activated nix-darwin system and terminal toolchain
 verify-system:
     #!/usr/bin/env zsh
