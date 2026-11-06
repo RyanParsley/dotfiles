@@ -14,5 +14,5 @@
     "npm:@ollama/pi-web-search",
     "npm:pi-hermes-memory"
   ],
-  "theme": "dark"
+  "theme": "nord"
 }

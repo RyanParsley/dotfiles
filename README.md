@@ -102,11 +102,13 @@ Pi is enabled through nix-darwin and pinned to Nix's Node runtime so native pack
 
 Pi configuration is split into mutually exclusive Stow profiles:
 
-- `pi-common` installs shared extensions and project defaults on every machine.
+- `pi-common` installs shared extensions, the Nord theme, and project defaults on every machine.
 - `pi-home` installs home settings and models. It shows OpenCode and Ollama models and defaults to Qwen on Ollama.
 - `~/.dotfiles-local/pi-work` installs private work settings and models. It shows Copilot and Gemma models and defaults to Gemma 4 on Ollama.
 
 `just restow` installs `pi-home` when no work profile is present. `just restow-all` installs `pi-common` and the private `pi-work` profile. Both profiles own `~/.pi/agent/settings.json` and `~/.pi/agent/models.json`, so they must not be installed together.
+
+The home profile selects `nord` by default. On work machines, select `nord` in `/settings` after installing `pi-common` and running `/reload`. The theme uses Nord's Polar Night grays for panels and matches `nordtheme/vim` for syntax and Markdown colors. The only noncanonical shade is Nord Vim's brighter comment color, `#616E88`, reserved for comments and dim text. Tool output stays foreground-colored; success and error colors apply to status text and diffs, not panel backgrounds.
 
 If you ever change the Pi runtime and see a stale native-addon error again, do a one-time cleanup of the user package cache and restart Pi:
 
