@@ -20,6 +20,8 @@
   system.primaryUser = "ryan";
   environment.variables.PKG_CONFIG_PATH = "${pkgs.imagemagick.dev}/lib/pkgconfig";
   environment.variables.MISE_QUIET = "1";
+  # Homebrew owns OpenCode updates; do not let it replace its own binary.
+  environment.variables.OPENCODE_DISABLE_AUTOUPDATE = "true";
 
   nix = {
     settings = {
@@ -175,7 +177,6 @@
 
     pkgs.hadolint
     pkgs.llama-cpp
-    pkgs.opencode
     pkgs.promptfoo
     pkgs.taplo
     pkgs.yamlfmt
@@ -230,6 +231,10 @@
 
   homebrew = {
     enable = true;
+    # The official v2 formula fetches a checksum-verified release binary.
+    # Both Nix packages (nixpkgs and upstream) build npm dependencies locally.
+    taps = [ { name = "anomalyco/tap"; trusted = false; } ];
+    brews = [ { name = "anomalyco/tap/opencode-v2"; trusted = true; } ];
     casks = [
       "ghostty"
       "amethyst"

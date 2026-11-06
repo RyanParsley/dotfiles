@@ -55,6 +55,10 @@ check-cargo-llvm-cov:
 check-cargo-llvm-cov-upstream:
     nix build --no-link --print-out-paths -L '.#cargo-llvm-cov-upstream-check'
 
+# Check that every machine selects the official OpenCode v2 Homebrew binary
+check-opencode-installation:
+    nix build --no-link -L '.#checks.aarch64-darwin.opencode-installation'
+
 # Verify the activated nix-darwin system and terminal toolchain
 verify-system:
     #!/usr/bin/env zsh
@@ -116,6 +120,16 @@ verify-system:
     [[ "$(${fresh_zsh[@]} 'whence -p tmux')" == "/run/current-system/sw/bin/tmux" ]] \
         || fail "tmux is shadowed by a non-Nix installation"
     ${fresh_zsh[@]} 'tmux -V' | grep -Fq "tmux 3.7c" || fail "unexpected tmux version"
+
+    opencode_bin="$(/opt/homebrew/bin/brew --prefix)/bin/opencode"
+    [[ "$(${fresh_zsh[@]} 'whence -p opencode')" == "$opencode_bin" ]] \
+        || fail "opencode does not resolve from Homebrew; another installation is shadowing it"
+    run_with_timeout 15 ${fresh_zsh[@]} 'opencode --version' | grep -Eq '^(opencode v)?2\.[0-9]+\.[0-9]+' \
+        || fail "OpenCode v2 failed to report its version"
+    run_with_timeout 15 ${fresh_zsh[@]} 'opencode --help' >/dev/null \
+        || fail "OpenCode v2 failed to start or timed out"
+    [[ "$(${fresh_zsh[@]} 'printenv OPENCODE_DISABLE_AUTOUPDATE')" == "true" ]] \
+        || fail "OpenCode self-updates are not disabled"
 
     ${fresh_zsh[@]} 'pkg-config --exists MagickWand' || fail "pkg-config cannot resolve MagickWand"
 

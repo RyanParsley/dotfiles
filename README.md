@@ -30,6 +30,22 @@ In an effort to simplify my dotfile game, I've moved to a stow + nix-darwin appr
    cd ~/dotfiles && stow ghostty nvim yazi
    ```
 
+## OpenCode v2
+
+OpenCode v2 is installed through the official `anomalyco/tap/opencode-v2`
+Homebrew formula, declared in `darwin/core.nix`. The formula downloads a
+checksum-verified native release binary. It avoids the npm dependency build
+used by both nixpkgs and OpenCode's upstream Nix flake.
+
+Do not also install OpenCode through Nix, npm, mise or the curl installer.
+`just switch` installs the formula; `just update` also runs `brew upgrade`.
+Homebrew owns updates, and OpenCode's self-updater is disabled. The version
+follows the Homebrew tap, not `flake.lock`.
+
+`just check-opencode-installation` checks both machine configurations.
+After activation, `just verify-system` checks that a fresh shell resolves
+Homebrew's binary, reports v2, and starts the CLI successfully.
+
 ## Temporary cargo-llvm-cov pin
 
 The main nixpkgs input stays on unstable. Only `cargo-llvm-cov` comes from

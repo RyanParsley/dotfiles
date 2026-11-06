@@ -43,6 +43,9 @@
       cargo-llvm-cov-upstream-check = pkgs.callPackage ./darwin/checks/cargo-llvm-cov.nix { };
     };
     checks.${system} = {
+      opencode-installation = pkgs.callPackage ./darwin/checks/opencode-installation.nix {
+        configurations = builtins.attrValues self.darwinConfigurations;
+      };
       cargo-llvm-cov = coveragePkgs.callPackage ./darwin/checks/cargo-llvm-cov.nix {
         cargo-llvm-cov = cargoLlvmCov;
       };
