@@ -47,21 +47,41 @@ describe("language", () => {
 });
 
 describe("file size", () => {
-  const lines = (count: number) => "x\n".repeat(count);
+  const lines = (count: number) => "x\n".repeat(count - 1) + "x";
 
   // Go is code the TDD guard doesn't police, so these cases isolate the size check.
-  test("blocks editing an existing code file over 300 lines", () => {
-    const run = edit(write(tempDir(), "big.go", lines(301)));
-    expect(run.code).toBe(2);
-    expect(run.stderr).toContain("exceeds 300 lines");
+  test("asks before editing a code file that was already over 300 lines", () => {
+    const run = edit(write(tempDir(), "big.go", lines(301)), { old_string: "x", new_string: "y" });
+    expect(run.code).toBe(0);
+    const output = JSON.parse(run.stdout).hookSpecificOutput;
+    expect(output.permissionDecision).toBe("ask");
+    expect(output.permissionDecisionReason).toContain("already 301 lines");
   });
 
-  test("allows editing a code file at the limit", () => {
-    expect(edit(write(tempDir(), "ok.go", lines(299))).code).toBe(0);
+  test("blocks an edit that grows a code file past 300 lines", () => {
+    const run = edit(write(tempDir(), "grow.go", lines(300)), { old_string: "x", new_string: "x\ny" });
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("past 300 lines");
+  });
+
+  test("blocks creating a new code file over 300 lines", () => {
+    const run = writeTool(`${tempDir()}/new.go`, lines(301));
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("past 300 lines");
+  });
+
+  test("allows editing a code file that stays at the limit", () => {
+    const run = edit(write(tempDir(), "ok.go", lines(300)), { old_string: "x", new_string: "y" });
+    expect(run.code).toBe(0);
+    expect(run.stdout).toBe("");
   });
 
   test("allows creating a new file", () => {
     expect(writeTool(`${tempDir()}/new.go`, "x\n").code).toBe(0);
+  });
+
+  test("does not limit test files", () => {
+    expect(edit(write(tempDir(), "big.spec.ts", lines(400)), { old_string: "x", new_string: "y" }).code).toBe(0);
   });
 
   test("skips vendored files", () => {

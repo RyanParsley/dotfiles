@@ -50,6 +50,28 @@ describe("isTestPath", () => {
     assert.equal(isTestPath("/repo/extensions/main.test.ts"), true);
     assert.equal(isTestPath("/repo/src/widget.component.cy.ts"), true);
     assert.equal(isTestPath("/repo/src/widget.component.cy.tsx"), true);
+    assert.equal(isTestPath("/repo/src/dto.contract.test-d.ts"), true);
+  });
+
+  it("recognises Storybook stories and story-only support modules", () => {
+    assert.equal(isTestPath("/repo/src/widget.component.stories.ts"), true);
+    assert.equal(isTestPath("/repo/src/widget.story-harness.ts"), true);
+    assert.equal(isTestPath("/repo/src/widget.story-fixtures.ts"), true);
+    assert.equal(isTestPath("/repo/libs/app/.storybook/preview.ts"), true);
+  });
+
+  it("recognises test support: mocks, fixtures, test data and integration-test libraries", () => {
+    assert.equal(isTestPath("/repo/libs/loads/load-integration/support/load.mocks.ts"), true);
+    assert.equal(isTestPath("/repo/libs/loads/load-integration/integration/load/x.ts"), true);
+    assert.equal(isTestPath("/repo/libs/shared/playwright-shared/src/env/env.ts"), true);
+    assert.equal(isTestPath("/repo/libs/app/cypress/support/mount.ts"), true);
+    assert.equal(isTestPath("/repo/libs/app/fixtures/order.ts"), true);
+    assert.equal(isTestPath("/repo/libs/app/src/load-details-test-data.ts"), true);
+    assert.equal(isTestPath("/repo/libs/app/src/grid.mock-data.ts"), true);
+    assert.equal(isTestPath("/repo/libs/app/src/support.service.ts"), false);
+    assert.equal(isTestPath("/repo/libs/app/src/integration.service.ts"), false);
+    assert.equal(isTestPath("/repo/src/history.ts"), false);
+    assert.equal(isTestPath("/repo/src/story.service.ts"), false);
   });
 
   it("is not fooled by module names that merely contain the word", () => {
@@ -206,6 +228,114 @@ describe("findTestEvidence — typescript", () => {
       writeFileSync(source, "export const render = () => {};\n");
       writeFileSync(join(root, "packages/app/tests/render.test.ts"), "export {};\n");
       assert.equal(findTestEvidence(source), join(root, "packages/app/tests/render.test.ts"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("counts a sibling Cypress component spec", () => {
+    const root = fixture();
+    try {
+      const source = join(root, "libs/app/src/list.component.ts");
+      mkdirSync(join(root, "libs/app/src"), { recursive: true });
+      writeFileSync(source, "export class ListComponent {}\n");
+      writeFileSync(join(root, "libs/app/src/list.component.cy.ts"), "export {};\n");
+      assert.equal(findTestEvidence(source), join(root, "libs/app/src/list.component.cy.ts"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("treats an index.ts that only re-exports as needing no test", () => {
+    const root = fixture();
+    try {
+      const barrel = join(root, "libs/api/src/index.ts");
+      mkdirSync(join(root, "libs/api/src"), { recursive: true });
+      writeFileSync(barrel, [
+        "// Public API",
+        "export * from './a.service';",
+        "export { B } from './b';",
+        "export type {",
+        "  C, D,",
+        "} from './c.interface';",
+        "",
+      ].join("\n"));
+      assert.match(findTestEvidence(barrel) ?? "", /re-exports only/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still guards an index.ts that declares code", () => {
+    const root = fixture();
+    try {
+      const index = join(root, "libs/api/src/index.ts");
+      mkdirSync(join(root, "libs/api/src"), { recursive: true });
+      writeFileSync(index, "export * from './a';\nexport const total = 1 + 2;\n");
+      assert.equal(findTestEvidence(index), null);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("treats a module that only declares types as needing no test", () => {
+    const root = fixture();
+    try {
+      mkdirSync(join(root, "libs/api/src"), { recursive: true });
+      const types = join(root, "libs/api/src/query.interface.ts");
+      writeFileSync(types, [
+        "/** Query shapes. */",
+        "import { ESAggregation } from '@scope/common';",
+        "import type {",
+        "  Status,",
+        "} from './status.enum';",
+        "",
+        "// Sent with every grid request.",
+        "export interface Query<T = unknown> extends Base {",
+        "  status: Status;",
+        "  aggs?: { reasons: ESAggregation<{ codes: ESAggregation }> };",
+        "  label: 'a{b';",
+        "}",
+        "",
+        "export type Aggregations =",
+        "  | GridAggregations",
+        "  | TenderAggregations;",
+        "type Pair = { left: string; right: string }",
+        "export declare type Loose = Record<string, never>;",
+        "",
+        "export declare enum Kind {",
+        "  Rail = 'R',",
+        "  Truck = 'T',",
+        "}",
+        "export declare const enum Flag { On, Off }",
+        "export type { Other } from './other';",
+        "",
+      ].join("\n"));
+      assert.match(findTestEvidence(types) ?? "", /type declarations only/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still guards a types module that also declares runtime code", () => {
+    const root = fixture();
+    try {
+      mkdirSync(join(root, "libs/api/src"), { recursive: true });
+      const cases: Record<string, string> = {
+        "const.interface.ts": "export interface A { x: number }\nexport const DEFAULT: A = { x: 1 };\n",
+        "fn.interface.ts": "export type A = string;\nexport function isA(value: unknown): value is A { return true; }\n",
+        "class.model.ts": "export interface A { x: number }\nexport class B implements A { x = 1; }\n",
+        "side-effect.interface.ts": "import './polyfill';\nexport interface A { x: number }\n",
+        "unbalanced.interface.ts": "export interface A { x: number\n",
+        "computed.enum.ts": "export enum Kind { Value = runProductionCode() }\n",
+        "literal.enum.ts": "export enum Kind { On = 'on', Off = 'off' }\n",
+        "const.enum.ts": "export const enum Flag { On, Off }\n",
+      };
+      for (const [name, code] of Object.entries(cases)) {
+        const file = join(root, "libs/api/src", name);
+        writeFileSync(file, code);
+        assert.equal(findTestEvidence(file), null, name);
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

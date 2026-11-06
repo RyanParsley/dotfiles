@@ -195,6 +195,7 @@ curl -u :$AZURE_DEVOPS_EXT_PAT "https://dev.azure.com/{org}/{project}/_apis/..."
 - Check the token environment variable instead of assuming `GITHUB_TOKEN`.
 - Check the repo's default branch instead of assuming `main`.
 - Use the CI system's native checkout method instead of assuming `actions/checkout@v4`.
+- Split a file only along the repository's existing layout, never to meet a line count. Tests stay one file per unit under test.
 
 ## Prefer integrated tools
 

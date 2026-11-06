@@ -52,12 +52,18 @@ export function isTestPath(filePath: string): boolean {
   const stem = file.replace(/\.[^.]+$/, "");
 
   if (file.endsWith(".feature")) return true;
-  if (/\.(test|spec|cy)\.[cm]?[jt]sx?$/.test(file)) return true;
+  // `-d` is Vitest's type-test suffix, e.g. `dto.test-d.ts`.
+  if (/\.(test|spec|cy|stories)(-d)?\.[cm]?[jt]sx?$/.test(file)) return true;
+  // Storybook-only support modules, e.g. `widget.story-harness.ts`.
+  if (/\.story-[\w-]+\.[cm]?[jt]sx?$/.test(file)) return true;
   if (/^test_.+$/.test(stem) || /.+_test$/.test(stem)) return true;
+  // Test support that lives outside test-named files: mocks, mock data and test data.
+  if (/[.-](?:mocks?|mock-data|test-data)\.[cm]?[jt]sx?$/.test(file)) return true;
 
   return parts
     .slice(0, -1)
-    .some((dir) => ["test", "tests", "spec", "specs", "__tests__", "features"].includes(dir));
+    .some((dir) => ["test", "tests", "spec", "specs", "__tests__", "features", ".storybook", "support", "fixtures",
+      "playwright-shared"].includes(dir) || dir.endsWith("-integration"));
 }
 
 /** Languages whose test layout this guard can reason about. */
@@ -127,12 +133,98 @@ export function findRustTestEvidence(sourcePath: string): string | null {
   return null;
 }
 
+const REEXPORT = /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+["'][^"']+["']\s*;?/g;
+
+/** True for an index.ts(x) whose every statement re-exports from another module. */
+function isReexportBarrel(sourcePath: string): boolean {
+  if (!/^index\.tsx?$/.test(basename(sourcePath)) || !existsSync(sourcePath)) return false;
+  const code = readFileSync(sourcePath, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  return code.replace(REEXPORT, "").trim() === "";
+}
+
+const IMPORT_FROM = /^import\s+(?:type\s+)?[^;'"]*?\sfrom\s+["'][^"']+["']\s*;?/;
+const TYPE_ALIAS = /^(?:export\s+)?(?:declare\s+)?type\s+\w+(?:<[^=]*>)?\s*=/;
+const BRACED_DECLARATION = /^(?:export\s+)?(?:(?:declare\s+)?interface|declare\s+(?:const\s+)?enum)\s+[^{;]+\{/;
+const STATEMENT_START = /^(?:export|import|declare|interface|type|enum|const|let|var|function|class)\b/;
+
+/** Skips the quoted text opening at `i`; returns its closing quote's index, or -1 when unterminated. */
+function closeOfQuote(code: string, i: number): number {
+  return code.indexOf(code[i], i + 1);
+}
+
+/** Index just past the brace opened at `open`, or -1 when it never closes. */
+function closeOfBrace(code: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    const ch = code[i];
+    if (ch === "'" || ch === '"' || ch === "`") {
+      i = closeOfQuote(code, i);
+      if (i === -1) return -1;
+    } else if (ch === "{") {
+      depth++;
+    } else if (ch === "}" && --depth === 0) {
+      return i + 1;
+    }
+  }
+  return -1;
+}
+
+/** Index just past a type alias's right-hand side: a top-level `;`, or a line that starts a new statement. */
+function endOfTypeAlias(code: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < code.length; i++) {
+    const ch = code[i];
+    if (ch === "'" || ch === '"' || ch === "`") {
+      i = closeOfQuote(code, i);
+      if (i === -1) return -1;
+    } else if ("{([".includes(ch)) {
+      depth++;
+    } else if ("})]".includes(ch)) {
+      depth--;
+    } else if (depth === 0 && ch === ";") {
+      return i + 1;
+    } else if (depth === 0 && ch === "\n" && STATEMENT_START.test(code.slice(i + 1).trimStart())) {
+      return i + 1;
+    }
+  }
+  return depth === 0 ? code.length : -1;
+}
+
+/**
+ * True for a module that holds only type-level declarations: imports with a `from`, interfaces,
+ * type aliases, ambient enums and re-exports. Ordinary enums can execute initializers and
+ * keep the guard, as do side-effect imports and other runtime statements.
+ */
+function isTypeOnlyModule(sourcePath: string): boolean {
+  if (!existsSync(sourcePath)) return false;
+  let code = readFileSync(sourcePath, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const reexport = new RegExp(`^${REEXPORT.source}`);
+  while ((code = code.trimStart()) !== "") {
+    const simple = reexport.exec(code) ?? IMPORT_FROM.exec(code);
+    if (simple) {
+      code = code.slice(simple[0].length);
+      continue;
+    }
+    const alias = TYPE_ALIAS.exec(code);
+    const braced = alias ? null : BRACED_DECLARATION.exec(code);
+    const end = alias
+      ? endOfTypeAlias(code, alias[0].length)
+      : braced ? closeOfBrace(code, braced[0].length - 1) : -1;
+    if (end === -1) return false;
+    code = code.slice(end).replace(/^\s*;/, "");
+  }
+  return true;
+}
+
 export function findTypeScriptTestEvidence(sourcePath: string): string | null {
+  if (isReexportBarrel(sourcePath)) return `${sourcePath} (re-exports only)`;
+  if (isTypeOnlyModule(sourcePath)) return `${sourcePath} (type declarations only)`;
   const base = sourcePath.replace(/\.tsx?$/, "");
   const stem = basename(base, ".tsx");
   const candidates = [
     `${base}.test.ts`,
     `${base}.spec.ts`,
+    `${base}.cy.ts`,
     join(dirname(base), "__tests__", `${stem}.test.ts`),
     join(dirname(base), "..", "tests", `${stem}.test.ts`),
   ];
@@ -161,7 +253,7 @@ function lookedForCandidates(sourcePath: string): string[] {
   }
   if (sourcePath.endsWith(".ts") || sourcePath.endsWith(".tsx")) {
     const base = sourcePath.replace(/\.tsx?$/, "");
-    return [`${base}.test.ts`, `${base}.spec.ts`];
+    return [`${base}.test.ts`, `${base}.spec.ts`, `${base}.cy.ts`];
   }
   return [];
 }

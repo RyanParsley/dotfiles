@@ -2,21 +2,22 @@
 /**
  * Claude Code PreToolUse hook for Edit and Write.
  *
- * - File size guard: refuses to edit an existing code file past 300 lines, the
- *   intent of file-size-guard in Pi and OpenCode. Both originals joined the
- *   session directory onto the tool's absolute path, so they never matched.
+ * - File size guard: the decision from Pi's file-size-guard.ts. It blocks growth of
+ *   code past 300 lines, asks before editing code already over it, and skips tests.
  * - TDD guard: reuses tdd-enforcement.ts from the Pi extensions.
  * - Anthropomorphism guard: reuses anthropomorphism-guard's checker on prose files, the
  *   same scope as its OpenCode adapter (.md, .mdx, .txt).
  *
- * Exit 2 blocks the tool call and shows stderr to the model.
+ * Exit 2 blocks the tool call and shows stderr to the model. An "ask" decision is
+ * printed as JSON after every blocking check has passed.
  */
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const tdd = await import(join(homedir(), "dotfiles/pi-common/.pi/agent/extensions/tdd-enforcement.ts"));
+import * as tdd from "../../pi-common/.pi/agent/extensions/tdd-enforcement.ts";
+import * as size from "../../pi-common/.pi/agent/extensions/file-size-guard.ts";
 const language = await import(join(homedir(), "Projects/anthropomorphism-guard/src/check.mjs"));
 
 const PROSE_FILE = /\.(?:md|mdx|txt)$/i;
@@ -26,23 +27,20 @@ function block(reason: string): never {
   process.exit(2);
 }
 
-const MAX_LINES = 300;
+/** Returns the reason to ask about, or null; blocks growth past the limit. */
+function checkFileSize(sourcePath: string, toolName: string, toolInput: Record<string, unknown>): string | null {
+  const before = existsSync(sourcePath) ? readFileSync(sourcePath, "utf8") : null;
+  const after = toolName === "Write"
+    ? typeof toolInput.content === "string" ? toolInput.content : null
+    : before === null || typeof toolInput.old_string !== "string" || typeof toolInput.new_string !== "string"
+      ? null
+      : size.applyEdits(before, [{
+        oldText: toolInput.old_string, newText: toolInput.new_string, replaceAll: toolInput.replace_all === true,
+      }]);
 
-// The limit is for source code; prose, config and data files have no line budget.
-const CODE_FILE =
-  /\.(?:rs|ts|tsx|mts|cts|js|jsx|mjs|cjs|py|go|rb|swift|kt|kts|java|scala|c|h|cc|cpp|hpp|cs|lua|sh|bash|zsh|nu|css|scss|less|vue|svelte)$/i;
-
-function checkFileSize(sourcePath: string): void {
-  if (!CODE_FILE.test(sourcePath)) return;
-  if (sourcePath.includes("vendor") || sourcePath.includes("node_modules")) return;
-  if (!existsSync(sourcePath)) return;
-
-  const lineCount = readFileSync(sourcePath, "utf8").split("\n").length;
-  if (lineCount <= MAX_LINES) return;
-  block(
-    `${sourcePath} has ${lineCount} lines; this file exceeds ${MAX_LINES} lines.\n\n` +
-      "REFACTOR REQUIRED: split it into smaller modules and extract related functions into separate files.",
-  );
+  const decision = size.fileSizeDecision(sourcePath, before, after);
+  if (decision.kind === "block") block(decision.reason);
+  return decision.kind === "ask" ? decision.reason : null;
 }
 
 function checkTestSurface(cwd: string, filePath: string): void {
@@ -56,7 +54,7 @@ function checkTestSurface(cwd: string, filePath: string): void {
   block(
     `No test surface exists for ${sourcePath}.\n\n` +
       "Looked for a <file>_test.rs sibling, an inline #[cfg(test)] module, and <crate>/tests/ " +
-      "(or .test.ts/.spec.ts for TypeScript).\n\n" +
+      "(or .test.ts/.spec.ts/.cy.ts for TypeScript).\n\n" +
       "Write tests BEFORE changing source. A bug fix needs a regression test that would have caught the bug.",
   );
 }
@@ -91,6 +89,11 @@ const filePath = typeof toolInput.file_path === "string" ? toolInput.file_path :
 if (!filePath) process.exit(0);
 
 const cwd: string = input.cwd ?? process.cwd();
-checkFileSize(tdd.resolveSourcePath(cwd, filePath));
+const sizeQuestion = checkFileSize(tdd.resolveSourcePath(cwd, filePath), toolName, toolInput);
 checkTestSurface(cwd, filePath);
 checkProse(filePath, toolName, toolInput);
+if (sizeQuestion) {
+  console.log(JSON.stringify({
+    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: sizeQuestion },
+  }));
+}
