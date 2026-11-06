@@ -19,7 +19,8 @@
     "nord13": "#EBCB8B",
     "nord14": "#A3BE8C",
     "nord15": "#B48EAD",
-    "comment": "#616E88"
+    "comment": "#616E88",
+    "errorBg": "#4D2B2E"
   },
   "colors": {
     "accent": "nord8",
@@ -45,7 +46,7 @@
     "customMessageLabel": "nord8",
     "toolPendingBg": "nord1",
     "toolSuccessBg": "nord1",
-    "toolErrorBg": "nord1",
+    "toolErrorBg": "errorBg",
     "toolTitle": "nord6",
     "toolOutput": "nord4",
     "mdHeading": "nord8",

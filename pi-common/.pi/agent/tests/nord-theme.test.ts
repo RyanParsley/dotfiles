@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
 
 const theme = JSON.parse(
   readFileSync(new URL("../themes/nord.json", import.meta.url), "utf8"),
@@ -18,7 +19,7 @@ const canonical = [
 ];
 
 describe("Pi Nord theme", () => {
-  it("uses canonical Nord colors with only the official Vim comment extension", () => {
+  it("uses Nord colors with documented comment and error-panel extensions", () => {
     assert.equal(theme.name, "nord");
     assert.equal(theme.appearance, "dark");
     assert.equal(Object.keys(theme.colors).length, 56);
@@ -28,7 +29,7 @@ describe("Pi Nord theme", () => {
     for (const role of Object.keys(theme.colors)) {
       const expected = ["dim", "thinkingText", "syntaxComment"].includes(role)
         ? ["#616E88"]
-        : canonical;
+        : role === "toolErrorBg" ? ["#4D2B2E"] : canonical;
       assert.ok(expected.includes(resolve(role)), `${role}: ${resolve(role)}`);
     }
     for (const value of Object.values(theme.export) as string[]) {
@@ -36,9 +37,11 @@ describe("Pi Nord theme", () => {
     }
   });
 
-  it("keeps tool outcomes and message panels neutral", () => {
+  it("keeps successful tools and message panels neutral but distinguishes errors", () => {
+    assert.equal(resolve("toolErrorBg"), "#4D2B2E");
+    assert.notEqual(resolve("toolErrorBg"), resolve("toolSuccessBg"));
     for (const role of [
-      "toolPendingBg", "toolSuccessBg", "toolErrorBg",
+      "toolPendingBg", "toolSuccessBg",
       "userMessageBg", "customMessageBg",
     ]) {
       assert.equal(resolve(role), "#3B4252", role);
@@ -86,6 +89,49 @@ describe("Pi Nord theme", () => {
     for (const [role, color] of Object.entries(expected)) {
       assert.equal(resolve(role), color, role);
     }
+  });
+
+  it("renders failed tools differently with readable output in the installed Pi runtime", {
+    skip: !process.env.PI_PACKAGE_DIR,
+  }, async () => {
+    const moduleAt = (path: string) => import(pathToFileURL(
+      `${process.env.PI_PACKAGE_DIR}/${path}`,
+    ).href);
+    const { loadThemeFromPath, setThemeInstance, setThemeJsonValidator } = await moduleAt(
+      "dist/modes/interactive/theme/theme.js",
+    );
+    const { validateThemeJson } = await moduleAt(
+      "dist/modes/interactive/theme/theme-schema.js",
+    );
+    const { ToolExecutionComponent } = await moduleAt(
+      "dist/modes/interactive/components/tool-execution.js",
+    );
+    const { wcagContrast } = await moduleAt(
+      "dist/modes/interactive/theme/system-theme.js",
+    );
+    setThemeJsonValidator(validateThemeJson);
+    setThemeInstance(loadThemeFromPath(
+      new URL("../themes/nord.json", import.meta.url).pathname, "truecolor",
+    ));
+    const render = (isError: boolean) => {
+      const tool = new ToolExecutionComponent(
+        "bash", "smoke", { command: "printf sample" }, { showImages: false },
+        undefined, { requestRender() {} }, process.cwd(),
+      );
+      tool.updateResult({ content: [{ type: "text", text: "Sample output" }], isError });
+      return tool.render(80).join("\n");
+    };
+    const backgrounds = (text: string) => [...new Set(
+      text.match(/\x1b\[48;2;\d+;\d+;\d+m/g),
+    )];
+    assert.notDeepEqual(backgrounds(render(true)), backgrounds(render(false)));
+    assert.ok(render(true).includes("\x1b[48;2;77;43;46m"));
+    const rgb = (hex: string) => ({
+      r: parseInt(hex.slice(1, 3), 16),
+      g: parseInt(hex.slice(3, 5), 16),
+      b: parseInt(hex.slice(5, 7), 16),
+    });
+    assert.ok(wcagContrast(rgb(resolve("toolOutput")), rgb(resolve("toolErrorBg"))) >= 4.5);
   });
 
   it("selects the shared theme in the home profile", () => {

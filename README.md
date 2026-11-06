@@ -108,7 +108,7 @@ Pi configuration is split into mutually exclusive Stow profiles:
 
 `just restow` installs `pi-home` when no work profile is present. `just restow-all` installs `pi-common` and the private `pi-work` profile. Both profiles own `~/.pi/agent/settings.json` and `~/.pi/agent/models.json`, so they must not be installed together.
 
-The home profile selects `nord` by default. On work machines, select `nord` in `/settings` after installing `pi-common` and running `/reload`. The theme uses Nord's Polar Night grays for panels and matches `nordtheme/vim` for syntax and Markdown colors. The only noncanonical shade is Nord Vim's brighter comment color, `#616E88`, reserved for comments and dim text. Tool output stays foreground-colored; success and error colors apply to status text and diffs, not panel backgrounds.
+The home profile selects `nord` by default. On work machines, select `nord` in `/settings` after installing `pi-common` and running `/reload`. The theme uses Nord's Polar Night grays for panels and matches `nordtheme/vim` for syntax and Markdown colors. Two noncanonical shades are used: Nord Vim's brighter comment color, `#616E88`, for comments and dim text, and [OneNord's dark red diff background](https://github.com/rmehri01/onenord.nvim/blob/main/lua/onenord/colors/onenord.lua), `#4D2B2E`, for failed tools. Successful and pending tools keep neutral gray panels. Pi's default tool renderer uses the panel background to distinguish success from failure; identical backgrounds hide that distinction. Tool output stays foreground-colored for readability, while status text and diffs use Nord green and red.
 
 If you ever change the Pi runtime and see a stale native-addon error again, do a one-time cleanup of the user package cache and restart Pi:
 
