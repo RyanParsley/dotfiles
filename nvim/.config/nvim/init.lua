@@ -137,13 +137,6 @@ vim.api.nvim_create_autocmd('TextYankPost', {
     desc = 'Briefly highlight yanked text',
 })
 
-local format_on_save_ts = vim.api.nvim_create_augroup('fmt-ts', {})
-vim.api.nvim_create_autocmd('BufWritePre', {
-    pattern = { '*.tsx', '*.ts', '*.jsx', '*.js' },
-    command = 'silent! EslintFixAll',
-    group = format_on_save_ts,
-    desc = 'Run ESLint fix on TypeScript/JavaScript files before save',
-})
 vim.api.nvim_create_autocmd('LspAttach', {
     group = vim.api.nvim_create_augroup('inlay-hints', { clear = true }),
     callback = function(args)

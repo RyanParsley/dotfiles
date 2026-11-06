@@ -24,18 +24,46 @@ return {
                 fish = { 'fish_indent' },
                 sh = { 'shfmt' },
                 java = { 'google-java-format' },
-                javascript = { 'prettierd', 'prettier', stop_after_first = true },
-                typescript = { 'prettierd', 'prettier', stop_after_first = true },
+                javascript = { 'prettierd_project', 'eslint_d_project' },
+                javascriptreact = { 'prettierd_project', 'eslint_d_project' },
+                typescript = { 'prettierd_project', 'eslint_d_project' },
+                typescriptreact = { 'prettierd_project', 'eslint_d_project' },
                 ['markdown'] = { 'prettierd', 'prettier', stop_after_first = true },
                 ['markdown.mdx'] = { 'prettierd', 'prettier', stop_after_first = true },
                 python = { 'isort', 'black' },
                 nix = { 'nixfmt' },
             },
+            -- JS/TS: Prettier only where the project configures it, then the project's ESLint
+            -- fixes, so a saved file is what that project's linter accepts.
+            formatters = {
+                prettierd_project = { inherit = 'prettierd', require_cwd = true },
+                eslint_d_project = {
+                    inherit = 'eslint_d',
+                    require_cwd = true,
+                    cwd = function(self, ctx)
+                        return require('conform.util').root_file {
+                            'eslint.config.js',
+                            'eslint.config.mjs',
+                            'eslint.config.cjs',
+                            'eslint.config.ts',
+                            'eslint.config.mts',
+                            'eslint.config.cts',
+                            '.eslintrc',
+                            '.eslintrc.js',
+                            '.eslintrc.cjs',
+                            '.eslintrc.json',
+                            '.eslintrc.yaml',
+                            '.eslintrc.yml',
+                        }(self, ctx)
+                    end,
+                },
+            },
             default_format_opts = {
                 lsp_format = 'fallback',
             },
             format_on_save = {
-                timeout_ms = 1000,
+                -- Allow both daemons to start on the first save.
+                timeout_ms = 3000,
             },
         },
     },
