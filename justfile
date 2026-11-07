@@ -214,6 +214,39 @@ which-config:
     echo "Resolved symlink:"
     ls -la ~/.config/opencode/opencode.jsonc 2>/dev/null || echo "  Not symlinked (stow may need to run)"
 
+# === CADPilot (FreeCAD MCP) ===
+
+# Install or refresh the CADPilot clone, its venv, and the FreeCAD addon link.
+# The addon is symlinked (not copied) so `git pull` updates FreeCAD directly,
+# the same way the Pi and skill links point back into the repos.
+cadpilot-install:
+    #!/usr/bin/env zsh
+    set -eu
+    repo="$HOME/Projects/cadpilot"
+    [[ -d "$repo/.git" ]] || git clone https://github.com/LBurny/cadpilot.git "$repo"
+    cd "$repo" && uv sync
+    mod="$HOME/Library/Application Support/FreeCAD/Mod"
+    mkdir -p "$mod"
+    ln -sfn "$repo/addon/CADPilot" "$mod/CADPilot"
+    print "addon linked: $mod/CADPilot"
+    print "MCP entry:    cadpilot in ~/mcpservers.json (restart mcp-hub or the client after edits)"
+
+# Verify the addon link and whether FreeCAD's RPC server answers on 9875.
+cadpilot-check:
+    #!/usr/bin/env zsh
+    set -eu
+    link="$HOME/Library/Application Support/FreeCAD/Mod/CADPilot"
+    if [[ -L "$link" ]]; then
+        print "  linked: $link -> $(readlink "$link")"
+    else
+        print -u2 "  MISSING: $link (run: just cadpilot-install)"; exit 1
+    fi
+    if nc -z 127.0.0.1 9875 > /dev/null 2>&1; then
+        print "  RPC: listening on 127.0.0.1:9875 (FreeCAD is up, auto-start is on)"
+    else
+        print -u2 "  RPC: not listening - start FreeCAD, then CADPilot > Start RPC Server"; exit 1
+    fi
+
 # === Link verification ===
 
 # Verify all symlinks are correct
