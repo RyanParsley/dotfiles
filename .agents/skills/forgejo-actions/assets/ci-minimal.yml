@@ -1,0 +1,37 @@
+# Starter Forgejo Actions CI — copy to .forgejo/workflows/ci.yml and adapt.
+# Lines marked ADAPT are repo-specific; everything else is the pattern verified
+# on forgejo.parsley.familyds.com. See SKILL.md checkout-recipe for why there
+# are no `uses:` steps.
+
+name: ci
+on: [push, pull_request]
+
+jobs:
+  gate:
+    runs-on: rust          # ADAPT: discover labels at /{owner}/{repo}/settings/actions/runners
+    steps:
+      - name: git, for checkout
+        run: |
+          if ! command -v git >/dev/null 2>&1; then
+            apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          fi
+          git --version
+
+      - name: checkout
+        env:
+          TOKEN: ${{ secrets.CHECKOUT_TOKEN }}   # fj actions secrets create CHECKOUT_TOKEN <read:repository PAT>
+        run: |
+          git init -b main "$GITHUB_WORKSPACE" && cd "$GITHUB_WORKSPACE"
+          git remote add origin "https://${GITHUB_REPOSITORY%/*}:${TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD
+
+      # ADAPT: one shared bootstrap script keeps every workflow (and the laptop)
+      # on identical tool versions; pin versions inside it, not here.
+      - name: bootstrap
+        run: bash scripts/ci-bootstrap.sh
+
+      # ADAPT: mirror the repo's local gates exactly (justfile / lefthook).
+      - name: gate
+        run: |
+          echo "run the repo's check/test commands here"
