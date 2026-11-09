@@ -1,4 +1,6 @@
-import type { Plugin } from "@opencode-ai/plugin";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { Plugin } from "@opencode/plugin";
 
 const TEST_COVERAGE_BLOCK_MESSAGE = `
 ╔══════════════════════════════════════════════════════════════════╗
@@ -16,58 +18,51 @@ const TEST_COVERAGE_BLOCK_MESSAGE = `
 ╚══════════════════════════════════════════════════════════════════╝
 `;
 
-export const TddEnforcementPlugin: Plugin = async ({ client, directory }) => {
-  function getTestFileForSource(sourcePath: string): string | null {
-    if (sourcePath.endsWith(".rs")) {
-      const base = sourcePath.replace(/\.rs$/, "");
-      return `${base}_test.rs`;
-    }
-    if (sourcePath.endsWith(".ts") || sourcePath.endsWith(".tsx")) {
-      const base = sourcePath.replace(/\.tsx?$/, "");
-      return `${base}.test.ts`;
-    }
-    return null;
+function getTestFileForSource(sourcePath: string): string | null {
+  if (sourcePath.endsWith(".rs")) {
+    const base = sourcePath.replace(/\.rs$/, "");
+    return `${base}_test.rs`;
   }
-
-  async function checkTestCoverage(filePath: string): Promise<boolean> {
-    const testFile = getTestFileForSource(filePath);
-    if (!testFile) return true;
-
-    const fs = await import("fs");
-    const path = await import("path");
-    const testPath = path.join(directory, testFile);
-    return fs.existsSync(testPath);
+  if (sourcePath.endsWith(".ts") || sourcePath.endsWith(".tsx")) {
+    const base = sourcePath.replace(/\.tsx?$/, "");
+    return `${base}.test.ts`;
   }
+  return null;
+}
 
-  return {
-    "tool.execute.before": async (input, _output) => {
-      const tool = input.tool;
+export default Plugin.define({
+  id: "tdd-enforcement",
+  async setup(ctx) {
+    const directory = ctx.location.directory;
+
+    function checkTestCoverage(filePath: string): boolean {
+      const testFile = getTestFileForSource(filePath);
+      if (!testFile) return true;
+
+      const testPath = resolve(directory, testFile);
+      return existsSync(testPath);
+    }
+
+    await ctx.tool.hook("execute.before", (event) => {
+      const tool = event.tool;
       const isEditTool = tool === "edit" || tool === "write";
 
       if (!isEditTool) return;
 
-      const filePath = input.args?.filePath || "";
+      const filePath = event.input?.filePath || "";
       if (!filePath) return;
 
       if (filePath.includes("test") || filePath.includes("spec")) return;
       if (filePath.includes("vendor")) return;
 
-      const hasCoverage = await checkTestCoverage(filePath);
+      const hasCoverage = checkTestCoverage(filePath);
       if (!hasCoverage) {
-        await client.app.log({
-          body: {
-            service: "tdd-enforcement",
-            level: "error",
-            message: `TEST COVERAGE BLOCKED: ${filePath} has no test file`,
-            extra: {
-              sourceFile: filePath,
-              expectedTestFile: getTestFileForSource(filePath),
-            },
-          },
-        });
+        console.error(
+          `[tdd-enforcement] TEST COVERAGE BLOCKED: ${filePath} has no test file`,
+        );
 
         throw new Error(TEST_COVERAGE_BLOCK_MESSAGE);
       }
-    },
-  };
-};
+    });
+  },
+});

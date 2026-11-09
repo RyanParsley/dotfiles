@@ -7,7 +7,12 @@
  * Checks the actual current branch via git, not the command string.
  * Also checks worktree branches — if any worktree is on a feature branch,
  * assumes the user is working there and allows the commit.
+ *
+ * V2 notes: loaded automatically from the global plugins directory.
  */
+
+import { execFile } from "node:child_process";
+import { Plugin } from "@opencode/plugin";
 
 const BLOCK_MESSAGE = `\n╔══════════════════════════════════════════════════════════════════╗
 ║  MAIN BRANCH COMMIT BLOCKED                                      ║
@@ -23,12 +28,28 @@ const BLOCK_MESSAGE = `\n╔═════════════════�
 ║  4. Push and create a PR                                         ║
 ╚══════════════════════════════════════════════════════════════════╝\n`;
 
-export const MainBranchGuard = async ({ project, client, $, directory, worktree }) => {
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool !== "bash") return;
+function git(args) {
+  return new Promise((resolve) => {
+    execFile(
+      "git",
+      args,
+      { maxBuffer: 1024 * 1024 },
+      (error, stdout, stderr) => {
+        resolve({ ok: !error, stdout: stdout ?? "", stderr: stderr ?? "" });
+      },
+    );
+  });
+}
 
-      const command = output.args?.command || "";
+export default Plugin.define({
+  id: "main-branch-guard",
+  async setup(ctx) {
+    const repoDir = ctx.location.directory;
+
+    await ctx.tool.hook("execute.before", async (event) => {
+      if (event.tool !== "shell") return;
+
+      const command = event.input?.command || "";
 
       // Only intercept git commit or git push commands
       const isCommit = /^git\s+commit\b/.test(command);
@@ -36,63 +57,66 @@ export const MainBranchGuard = async ({ project, client, $, directory, worktree 
 
       if (!isCommit && !isPush) return;
 
-      const repoDir = directory || ".";
-
       // Get the default branch
       let defaultBranch = "main";
-      try {
-        const result = await $`git -C ${repoDir} symbolic-ref refs/remotes/origin/HEAD`.cwd(repoDir).nothrow();
-        const ref = result.stdout?.toString().trim() || "";
+      const head = await git([
+        "-C",
+        repoDir,
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+      ]);
+      if (head.ok) {
+        const ref = head.stdout.trim();
         if (ref) defaultBranch = ref.split("/").pop() || "main";
-      } catch {
-        // Fallback to main
       }
 
       // Check the main repo branch
-      let mainBranch;
-      try {
-        const result = await $`git -C ${repoDir} branch --show-current`.cwd(repoDir).nothrow();
-        mainBranch = result.stdout?.toString().trim();
-      } catch {
-        return; // Can't determine, allow
-      }
+      const branchResult = await git(["-C", repoDir, "branch", "--show-current"]);
+      if (!branchResult.ok) return; // Can't determine, allow
+      const mainBranch = branchResult.stdout.trim();
 
       // If main repo is on a feature branch, allow
-      if (mainBranch !== defaultBranch && mainBranch !== "main" && mainBranch !== "master") {
+      if (
+        mainBranch !== defaultBranch &&
+        mainBranch !== "main" &&
+        mainBranch !== "master"
+      ) {
         return;
       }
 
       // Check worktrees — if any worktree is on a feature branch, allow
-      try {
-        const wtResult = await $`git -C ${repoDir} worktree list --porcelain`.cwd(repoDir).nothrow();
-        const wtOutput = wtResult.stdout?.toString().trim() || "";
-        const worktrees = wtOutput.split("\n\n").filter(Boolean);
+      const wtResult = await git([
+        "-C",
+        repoDir,
+        "worktree",
+        "list",
+        "--porcelain",
+      ]);
+      if (wtResult.ok) {
+        const worktrees = wtResult.stdout.trim().split("\n\n").filter(Boolean);
 
         for (const wt of worktrees) {
           const wtBranch = wt.match(/^branch\s+(.+)$/m)?.[1];
           if (wtBranch) {
             // branch line looks like: branch refs/heads/feat/my-feature
             const branchName = wtBranch.split("/").slice(3).join("/");
-            if (branchName !== defaultBranch && branchName !== "main" && branchName !== "master") {
+            if (
+              branchName !== defaultBranch &&
+              branchName !== "main" &&
+              branchName !== "master"
+            ) {
               return; // Allow — there's a worktree on a feature branch
             }
           }
         }
-      } catch {
-        // Can't list worktrees, continue to block
       }
 
       // All checks indicate we're on the default branch
-      await client.app.log({
-        body: {
-          service: "main-branch-guard",
-          level: "error",
-          message: "Main branch commit attempt blocked",
-          extra: { command: command.slice(0, 200), mainBranch, defaultBranch },
-        },
-      });
+      console.error(
+        `[main-branch-guard] Blocked ${isCommit ? "commit" : "push"} on ${mainBranch}: ${command.slice(0, 200)}`,
+      );
 
       throw new Error(BLOCK_MESSAGE);
-    },
-  };
-};
+    });
+  },
+});

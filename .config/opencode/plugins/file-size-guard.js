@@ -5,10 +5,14 @@
  * anti-pattern. Configurable threshold (default: 300 lines).
  *
  * Install: Place in ~/.config/opencode/plugins/file-size-guard.js
- * Enable: Add to plugins array in opencode.json
+ * V2 notes: loaded automatically from the global plugins directory.
  */
 
-const MAX_LINES = 300
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Plugin } from "@opencode/plugin";
+
+const MAX_LINES = 300;
 
 const SIZE_BLOCK_MESSAGE = `
 ╔══════════════════════════════════════════════════════════════════╗
@@ -23,46 +27,39 @@ const SIZE_BLOCK_MESSAGE = `
 ║                                                                  ║
 ║  Small files are easier to: read, test, review, and reason about.  ║
 ╚══════════════════════════════════════════════════════════════════╝
-`
+`;
 
-export const FileSizeGuard = async ({ client, directory }) => {
-  async function getLineCount(filePath) {
-    const fs = await import("fs")
-    const content = fs.readFileSync(filePath, "utf-8")
-    return content.split("\n").length
-  }
+export default Plugin.define({
+  id: "file-size-guard",
+  async setup(ctx) {
+    const directory = ctx.location.directory;
 
-  return {
-    "tool.execute.before": async (input, _output) => {
-      const tool = input.tool
-      if (tool !== "edit" && tool !== "write") return
+    function getLineCount(filePath) {
+      const content = readFileSync(filePath, "utf-8");
+      return content.split("\n").length;
+    }
 
-      const filePath = input.args?.filePath || ""
-      if (!filePath) return
+    await ctx.tool.hook("execute.before", (event) => {
+      if (event.tool !== "edit" && event.tool !== "write") return;
 
-      if (filePath.includes("vendor") || filePath.includes("node_modules")) return
+      const filePath = event.input?.filePath || "";
+      if (!filePath) return;
 
-      const fullPath = `${directory}/${filePath}`
-      const fs = await import("fs")
-      if (!fs.existsSync(fullPath)) return
-
-      const lineCount = await getLineCount(fullPath)
-      if (lineCount > MAX_LINES) {
-        await client.app.log({
-          body: {
-            service: "file-size-guard",
-            level: "error",
-            message: `File too large: ${filePath} has ${lineCount} lines (max: ${MAX_LINES})`,
-            extra: {
-              file: filePath,
-              lines: lineCount,
-              max: MAX_LINES,
-            },
-          },
-        })
-
-        throw new Error(SIZE_BLOCK_MESSAGE)
+      if (filePath.includes("vendor") || filePath.includes("node_modules")) {
+        return;
       }
-    },
-  }
-}
+
+      const fullPath = resolve(directory, filePath);
+      if (!existsSync(fullPath)) return;
+
+      const lineCount = getLineCount(fullPath);
+      if (lineCount > MAX_LINES) {
+        console.error(
+          `[file-size-guard] File too large: ${filePath} has ${lineCount} lines (max: ${MAX_LINES})`,
+        );
+
+        throw new Error(SIZE_BLOCK_MESSAGE);
+      }
+    });
+  },
+});

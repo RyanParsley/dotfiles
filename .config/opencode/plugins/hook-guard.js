@@ -5,8 +5,10 @@
  * This is a HARD guard — it throws and blocks execution.
  *
  * Install: Symlink or copy to ~/.config/opencode/plugins/hook-guard.js
- * Enable: Add "hook-guard" to plugins array in ~/.config/opencode/opencode.json
+ * V2 notes: loaded automatically from the global plugins directory.
  */
+
+import { Plugin } from "@opencode/plugin";
 
 const BYPASS_PATTERNS = [
   // --no-verify variants
@@ -30,27 +32,23 @@ const BYPASS_MESSAGE = `\n╔═════════════════
 ║  exactly the mistakes you're about to make. Do not defeat them.  ║
 ╚══════════════════════════════════════════════════════════════════╝\n`;
 
-export const HookGuard = async ({ client }) => {
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool !== "bash") return;
+export default Plugin.define({
+  id: "hook-guard",
+  async setup(ctx) {
+    await ctx.tool.hook("execute.before", (event) => {
+      if (event.tool !== "shell") return;
 
-      const command = input.args?.command || "";
+      const command = event.input?.command || "";
 
       for (const pattern of BYPASS_PATTERNS) {
         if (pattern.test(command)) {
-          await client.app.log({
-            body: {
-              service: "hook-guard",
-              level: "error",
-              message: "Hook bypass attempt blocked",
-              extra: { command: command.slice(0, 200) },
-            },
-          });
+          console.error(
+            `[hook-guard] Hook bypass attempt blocked: ${command.slice(0, 200)}`,
+          );
 
           throw new Error(BYPASS_MESSAGE);
         }
       }
-    },
-  };
-};
+    });
+  },
+});

@@ -7,15 +7,6 @@
     "ollama"
   ],
   "model": "ollama/qwen3.8:27b-mlx",
-  "plugin": [
-    "~/.config/opencode/plugins/hook-guard.js",
-    "~/.config/opencode/plugins/main-branch-guard.js",
-    "~/.config/opencode/plugins/test-enforcement.js",
-    "~/.config/opencode/plugins/lint-enforcement.js",
-    "/Users/ryan/Projects/anthropomorphism-guard/adapters/opencode-v2/index.ts",
-    "~/.config/opencode/plugins/build-enforcement.js",
-    "~/.config/opencode/plugins/tdd-enforcement.ts"
-  ],
   "mcp": {
     "chrome-devtools": {
       "type": "local",
