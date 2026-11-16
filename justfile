@@ -6,11 +6,16 @@
 #
 # OpenCode config strategy:
 #   Global (~/.config/opencode/opencode.jsonc) is symlinked from ~/dotfiles
-#   and contains home defaults (codeberg, forgejo, dokploy, local LLMs all enabled).
-#   On work machines, ~/.dotfiles-local is also stowed, which drops
-#   opencode-work.fish into fish conf.d, setting OPENCODE_CONFIG to point at
-#   the work overlay (~/.dotfiles-local/.config/opencode/opencode.work.jsonc).
-#   That overlay disables home MCPs and adds work-only ones.
+#   and holds settings shared by every machine (MCPs, local LLM providers).
+#   It must not set provider policies: V2 evaluates policies from broader
+#   configuration last, so a global deny overrides any overlay allow.
+#   OPENCODE_CONFIG selects one overlay per machine:
+#     home - ~/dotfiles/.config/opencode/opencode.home.jsonc (OpenCode + Ollama),
+#            the default set by .zshrc and fish conf.d/opencode-home.fish.
+#     work - ~/.dotfiles-local/.config/opencode/opencode.work.jsonc
+#            (Copilot + Ollama), set by ~/.zshrc.local and fish
+#            conf.d/opencode-work.fish. It also disables home MCPs and adds
+#            work-only ones.
 #
 # Skills stow strategy:
 #   ~/.agents/skills/ is populated from two sources via --no-folding:
@@ -206,9 +211,9 @@ push:
 which-config:
     #!/usr/bin/env zsh
     if [[ -n "$OPENCODE_CONFIG" ]]; then
-        echo "Work overlay active: $OPENCODE_CONFIG"
+        echo "Overlay active: $OPENCODE_CONFIG"
     else
-        echo "Home/global config only: ~/.config/opencode/opencode.jsonc"
+        echo "No overlay: global config only, all providers enabled"
     fi
     echo ""
     echo "Resolved symlink:"

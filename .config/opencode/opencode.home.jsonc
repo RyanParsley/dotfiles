@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Home machine overlay, loaded via OPENCODE_CONFIG (.zshrc and
+  // fish conf.d/opencode-home.fish). The work machine points
+  // OPENCODE_CONFIG at its own overlay in ~/.dotfiles-local instead.
+  //
+  // Provider restrictions live in the overlay, not in the global config:
+  // V2 evaluates policies from broader configuration last, so a deny in the
+  // global file would override any allow an overlay adds.
+  // https://opencode.ai/docs/policies/
+  "policies": [
+    { "action": "provider.use", "resource": "*",        "effect": "deny" },
+    { "action": "provider.use", "resource": "opencode", "effect": "allow" },
+    { "action": "provider.use", "resource": "ollama",   "effect": "allow" }
+  ]
+}

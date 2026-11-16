@@ -100,6 +100,9 @@ export AIDER_EDITOR=nvim
 # Local config
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
 
+# OpenCode overlay: home unless ~/.zshrc.local already chose the work one.
+export OPENCODE_CONFIG="${OPENCODE_CONFIG:-$HOME/dotfiles/.config/opencode/opencode.home.jsonc}"
+
 # Google Cloud SDK — macOS paths
 if [[ "$(uname)" == "Darwin" ]]; then
   [ -f '/Users/ryan/google-cloud-sdk/path.zsh.inc' ] && . '/Users/ryan/google-cloud-sdk/path.zsh.inc'

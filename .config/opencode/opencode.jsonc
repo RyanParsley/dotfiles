@@ -2,10 +2,6 @@
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": true,
   "share": "disabled",
-  "enabled_providers": [
-    "opencode",
-    "ollama"
-  ],
   "model": "ollama/qwen3.8:27b-mlx",
   "mcp": {
     "chrome-devtools": {
