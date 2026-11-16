@@ -183,7 +183,7 @@
     pkgs.herdr
     pkgs.tuicr
 
-    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.cargo-llvm-cov
+    pkgs.cargo-llvm-cov
     pkgs.gitui
     pkgs.bacon
     pkgs.cargo-nextest
