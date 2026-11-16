@@ -10,14 +10,6 @@
       "enabled": true,
       "timeout": 50000
     },
-    "firefox-devtools": {
-      "type": "local",
-      "command": [
-        "npx", "-y", "firefox-devtools-mcp@latest",
-        "--headless", "--viewport", "1280x720"
-      ],
-      "enabled": true
-    },
     "cerebro": {
       "type": "local",
       "command": ["cerebro", "mcp"],
@@ -26,36 +18,6 @@
     "adrs": {
       "type": "local",
       "command": ["adrs", "mcp", "serve"],
-      "enabled": true
-    },
-    "codeberg": {
-      "type": "local",
-      "command": [
-        "forgejo-mcp", "--transport", "stdio", "--url", "https://codeberg.org"
-      ],
-      "environment": {
-        "FORGEJO_ACCESS_TOKEN": "{env:CODEBERG_ACCESS_TOKEN}"
-      },
-      "enabled": true
-    },
-    "forgejo": {
-      "type": "local",
-      "command": [
-        "forgejo-mcp", "--transport", "stdio",
-        "--url", "https://forgejo.parsley.familyds.com/"
-      ],
-      "environment": {
-        "FORGEJO_ACCESS_TOKEN": "{env:FORGEJO_ACCESS_TOKEN}"
-      },
-      "enabled": true
-    },
-    "dokploy-mcp": {
-      "type": "local",
-      "command": ["npx", "-y", "@ahdev/dokploy-mcp"],
-      "environment": {
-        "DOKPLOY_URL": "https://dokploy.fretsome.com/api",
-        "DOKPLOY_API_KEY": "{env:DOKPLOY_API_KEY}"
-      },
       "enabled": true
     }
   },

@@ -12,5 +12,47 @@
     { "action": "provider.use", "resource": "*",        "effect": "deny" },
     { "action": "provider.use", "resource": "opencode", "effect": "allow" },
     { "action": "provider.use", "resource": "ollama",   "effect": "allow" }
-  ]
+  ],
+  // Home-only MCP servers. They live here rather than in the global config
+  // because V2 replaces a whole server object on override, so the work
+  // overlay cannot switch one off with a partial { "enabled": false } entry.
+  // https://opencode.ai/docs/mcp-servers/
+  "mcp": {
+    "servers": {
+      "firefox-devtools": {
+        "type": "local",
+        "command": [
+          "npx", "-y", "firefox-devtools-mcp@latest",
+          "--headless", "--viewport", "1280x720"
+        ]
+      },
+      "codeberg": {
+        "type": "local",
+        "command": [
+          "forgejo-mcp", "--transport", "stdio", "--url", "https://codeberg.org"
+        ],
+        "environment": {
+          "FORGEJO_ACCESS_TOKEN": "{env:CODEBERG_ACCESS_TOKEN}"
+        }
+      },
+      "forgejo": {
+        "type": "local",
+        "command": [
+          "forgejo-mcp", "--transport", "stdio",
+          "--url", "https://forgejo.parsley.familyds.com/"
+        ],
+        "environment": {
+          "FORGEJO_ACCESS_TOKEN": "{env:FORGEJO_ACCESS_TOKEN}"
+        }
+      },
+      "dokploy-mcp": {
+        "type": "local",
+        "command": ["npx", "-y", "@ahdev/dokploy-mcp"],
+        "environment": {
+          "DOKPLOY_URL": "https://dokploy.fretsome.com/api",
+          "DOKPLOY_API_KEY": "{env:DOKPLOY_API_KEY}"
+        }
+      }
+    }
+  }
 }

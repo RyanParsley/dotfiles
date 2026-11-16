@@ -6,16 +6,18 @@
 #
 # OpenCode config strategy:
 #   Global (~/.config/opencode/opencode.jsonc) is symlinked from ~/dotfiles
-#   and holds settings shared by every machine (MCPs, local LLM providers).
+#   and holds settings shared by every machine (shared MCPs, local LLM
+#   providers). Machine-only MCPs belong in an overlay: V2 replaces a whole
+#   server object on override, so an overlay cannot disable a global one.
 #   It must not set provider policies: V2 evaluates policies from broader
 #   configuration last, so a global deny overrides any overlay allow.
 #   OPENCODE_CONFIG selects one overlay per machine:
-#     home - ~/dotfiles/.config/opencode/opencode.home.jsonc (OpenCode + Ollama),
-#            the default set by .zshrc and fish conf.d/opencode-home.fish.
+#     home - ~/dotfiles/.config/opencode/opencode.home.jsonc (OpenCode + Ollama,
+#            home MCPs), the default set by .zshrc and fish
+#            conf.d/opencode-home.fish.
 #     work - ~/.dotfiles-local/.config/opencode/opencode.work.jsonc
 #            (Copilot + Ollama), set by ~/.zshrc.local and fish
-#            conf.d/opencode-work.fish. It also disables home MCPs and adds
-#            work-only ones.
+#            conf.d/opencode-work.fish. It also adds work-only MCPs.
 #
 # Skills stow strategy:
 #   ~/.agents/skills/ is populated from two sources via --no-folding:
