@@ -16,7 +16,8 @@
   ],
   "packages": [
     "https://github.com/gsanhueza/pi-token-speed",
-    "npm:pi-opencode-provider"
+    "npm:pi-opencode-provider",
+    "npm:pi-hermes-memory"
   ],
   "theme": "dark",
   "tokenSpeed": {
