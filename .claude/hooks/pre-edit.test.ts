@@ -26,6 +26,28 @@ describe("test surface", () => {
     expect(run.stderr).toContain("No test surface");
   });
 
+  test("allows a new Rust file that arrives with an inline test module", () => {
+    const crate = tempDir();
+    write(crate, "Cargo.toml", "[package]\n");
+    expect(writeTool(`${crate}/src/lib.rs`, "fn f() {}\n\n#[cfg(test)]\nmod tests {}\n").code).toBe(0);
+  });
+
+  test("allows a new TypeScript file that arrives with in-source tests", () => {
+    const content = "export const f = () => 1;\n\nif (import.meta.vitest) {\n  const { it, expect } = import.meta.vitest;\n  it(\"f\", () => expect(f()).toBe(1));\n}\n";
+    expect(writeTool(`${tempDir()}/src/f.ts`, content).code).toBe(0);
+  });
+
+  test("blocks a new TypeScript file without tests", () => {
+    const run = writeTool(`${tempDir()}/src/f.ts`, "export const f = () => 1;\n");
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("No test surface");
+  });
+
+  test("allows editing a TypeScript module that holds in-source tests", () => {
+    const content = "export const a = 1;\n\nif (import.meta.vitest) {\n  const { it } = import.meta.vitest;\n  it(\"a\", () => {});\n}\n";
+    expect(edit(write(tempDir(), "src/a.ts", content)).code).toBe(0);
+  });
+
   test("allows Rust source when the crate has integration tests", () => {
     const crate = tempDir();
     write(crate, "Cargo.toml", "[package]\n");

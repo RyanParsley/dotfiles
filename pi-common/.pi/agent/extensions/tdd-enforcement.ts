@@ -82,15 +82,23 @@ export function crateRootOf(sourcePath: string): string | null {
   }
 }
 
-function hasInlineRustTests(sourcePath: string): boolean {
+// Tests inside the source: `#[cfg(test)]` or a gated form like `#[cfg(all(test, feature = "ssr"))]`
+// (a `test-utils` gate is not test code), or Vitest's in-source `if (import.meta.vitest)` block.
+const INLINE_RUST_TESTS = /#\s*\[\s*cfg\s*\([^#\]]*\btest\b(?!-)[^#\]]*\)\s*\]/;
+const IN_SOURCE_VITEST = /\bimport\.meta\.vitest\b/;
+
+/** Evidence that `text`, the current or new content of `sourcePath`, carries its own tests. */
+export function findTestEvidenceInText(sourcePath: string, text: string): string | null {
+  if (sourcePath.endsWith(".rs") && INLINE_RUST_TESTS.test(text)) return `${sourcePath}: #[cfg(test)] mod tests`;
+  if (/\.tsx?$/.test(sourcePath) && IN_SOURCE_VITEST.test(text)) return `${sourcePath}: import.meta.vitest block`;
+  return null;
+}
+
+function inlineEvidenceOnDisk(sourcePath: string): string | null {
   try {
-    const source = readFileSync(sourcePath, "utf8");
-    // `test` as a cfg predicate anywhere in the attribute: matches
-    // `#[cfg(test)]` and gated forms like `#[cfg(all(test, feature = "ssr"))]`,
-    // while a `test-utils` feature gate (not test code) does not qualify.
-    return /#\s*\[\s*cfg\s*\([^#\]]*\btest\b(?!-)[^#\]]*\)\s*\]/.test(source);
+    return findTestEvidenceInText(sourcePath, readFileSync(sourcePath, "utf8"));
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -116,7 +124,8 @@ export function findRustTestEvidence(sourcePath: string): string | null {
   const sibling = join(dir, `${stem}_test.rs`);
   if (existsSync(sibling)) return sibling;
 
-  if (hasInlineRustTests(sourcePath)) return `${sourcePath}: #[cfg(test)] mod tests`;
+  const inline = inlineEvidenceOnDisk(sourcePath);
+  if (inline) return inline;
 
   const crate = crateRootOf(sourcePath);
   if (!crate) return null;
@@ -219,6 +228,8 @@ function isTypeOnlyModule(sourcePath: string): boolean {
 export function findTypeScriptTestEvidence(sourcePath: string): string | null {
   if (isReexportBarrel(sourcePath)) return `${sourcePath} (re-exports only)`;
   if (isTypeOnlyModule(sourcePath)) return `${sourcePath} (type declarations only)`;
+  const inline = inlineEvidenceOnDisk(sourcePath);
+  if (inline) return inline;
   const base = sourcePath.replace(/\.tsx?$/, "");
   const stem = basename(base, ".tsx");
   const candidates = [
@@ -253,7 +264,7 @@ function lookedForCandidates(sourcePath: string): string[] {
   }
   if (sourcePath.endsWith(".ts") || sourcePath.endsWith(".tsx")) {
     const base = sourcePath.replace(/\.tsx?$/, "");
-    return [`${base}.test.ts`, `${base}.spec.ts`, `${base}.cy.ts`];
+    return [`${base}.test.ts`, `${base}.spec.ts`, `${base}.cy.ts`, `${sourcePath} containing import.meta.vitest`];
   }
   return [];
 }
@@ -272,6 +283,11 @@ export default function (pi: ExtensionAPI) {
     const sourcePath = resolveSourcePath(ctx.cwd, filePath);
     if (!isTrackedSource(sourcePath)) return;
     if (findTestEvidence(sourcePath)) return;
+
+    // A write that brings its own tests, inline in Rust or in-source in
+    // TypeScript, needs no test file to exist beforehand.
+    const content = event.input?.content;
+    if (tool === "write" && typeof content === "string" && findTestEvidenceInText(sourcePath, content)) return;
 
     // A brand new file can be created alongside the test that covers it, so an
     // absent file only blocks when the crate/module has no test surface at all.

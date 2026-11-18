@@ -27,8 +27,8 @@ function block(reason: string): never {
   process.exit(2);
 }
 
-/** Returns the reason to ask about, or null; blocks growth past the limit. */
-function checkFileSize(sourcePath: string, toolName: string, toolInput: Record<string, unknown>): string | null {
+/** The file's text before and after this tool call; `after` is null when the input can't say. */
+function textAround(sourcePath: string, toolName: string, toolInput: Record<string, unknown>) {
   const before = existsSync(sourcePath) ? readFileSync(sourcePath, "utf8") : null;
   const after = toolName === "Write"
     ? typeof toolInput.content === "string" ? toolInput.content : null
@@ -37,24 +37,30 @@ function checkFileSize(sourcePath: string, toolName: string, toolInput: Record<s
       : size.applyEdits(before, [{
         oldText: toolInput.old_string, newText: toolInput.new_string, replaceAll: toolInput.replace_all === true,
       }]);
+  return { before, after };
+}
 
+/** Returns the reason to ask about, or null; blocks growth past the limit. */
+function checkFileSize(sourcePath: string, before: string | null, after: string | null): string | null {
   const decision = size.fileSizeDecision(sourcePath, before, after);
   if (decision.kind === "block") block(decision.reason);
   return decision.kind === "ask" ? decision.reason : null;
 }
 
-function checkTestSurface(cwd: string, filePath: string): void {
+function checkTestSurface(cwd: string, filePath: string, after: string | null): void {
   if (tdd.isTestPath(filePath)) return;
   if (filePath.includes("vendor") || filePath.includes("node_modules")) return;
 
   const sourcePath: string = tdd.resolveSourcePath(cwd, filePath);
   if (!tdd.isTrackedSource(sourcePath)) return;
   if (tdd.findTestEvidence(sourcePath)) return;
+  // Content that brings its own tests, inline in Rust or in-source in TypeScript.
+  if (after !== null && tdd.findTestEvidenceInText(sourcePath, after)) return;
 
   block(
     `No test surface exists for ${sourcePath}.\n\n` +
       "Looked for a <file>_test.rs sibling, an inline #[cfg(test)] module, and <crate>/tests/ " +
-      "(or .test.ts/.spec.ts/.cy.ts for TypeScript).\n\n" +
+      "(or .test.ts/.spec.ts/.cy.ts or an import.meta.vitest block for TypeScript).\n\n" +
       "Write tests BEFORE changing source. A bug fix needs a regression test that would have caught the bug.",
   );
 }
@@ -89,8 +95,10 @@ const filePath = typeof toolInput.file_path === "string" ? toolInput.file_path :
 if (!filePath) process.exit(0);
 
 const cwd: string = input.cwd ?? process.cwd();
-const sizeQuestion = checkFileSize(tdd.resolveSourcePath(cwd, filePath), toolName, toolInput);
-checkTestSurface(cwd, filePath);
+const sourcePath = tdd.resolveSourcePath(cwd, filePath);
+const { before, after } = textAround(sourcePath, toolName, toolInput);
+const sizeQuestion = checkFileSize(sourcePath, before, after);
+checkTestSurface(cwd, filePath, after);
 checkProse(filePath, toolName, toolInput);
 if (sizeQuestion) {
   console.log(JSON.stringify({

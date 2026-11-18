@@ -6,10 +6,22 @@ import { after, before, describe, it } from "node:test";
 import defaultFactory, {
   crateRootOf,
   findTestEvidence,
+  findTestEvidenceInText,
   isTestPath,
   isTrackedSource,
   resolveSourcePath,
 } from "../extensions/tdd-enforcement.ts";
+
+/** A module that carries its own Vitest tests, as Rust carries `#[cfg(test)]`. */
+const IN_SOURCE_TS = [
+  "export const render = () => 1;",
+  "",
+  "if (import.meta.vitest) {",
+  "  const { it, expect } = import.meta.vitest;",
+  "  it(\"renders\", () => expect(render()).toBe(1));",
+  "}",
+  "",
+].join("\n");
 
 /**
  * A scratch fixture tree is used instead of a real repository so the suite does
@@ -219,6 +231,18 @@ describe("findTestEvidence — typescript", () => {
     }
   });
 
+  it("counts in-source Vitest tests in the module itself", () => {
+    const root = fixture();
+    try {
+      const source = join(root, "packages/app/src/render.ts");
+      mkdirSync(join(root, "packages/app/src"), { recursive: true });
+      writeFileSync(source, IN_SOURCE_TS);
+      assert.equal(findTestEvidence(source), `${source}: import.meta.vitest block`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("counts a companion under a sibling tests directory", () => {
     const root = fixture();
     try {
@@ -347,6 +371,31 @@ describe("findTestEvidence — typescript", () => {
   });
 });
 
+describe("findTestEvidenceInText", () => {
+  it("counts an inline Rust test module in the text being written", () => {
+    assert.equal(
+      findTestEvidenceInText("/repo/crates/core/src/new.rs", "pub fn f() {}\n\n#[cfg(test)]\nmod tests {}\n"),
+      "/repo/crates/core/src/new.rs: #[cfg(test)] mod tests",
+    );
+  });
+
+  it("counts in-source Vitest tests in the text being written", () => {
+    assert.equal(
+      findTestEvidenceInText("/repo/src/render.ts", IN_SOURCE_TS),
+      "/repo/src/render.ts: import.meta.vitest block",
+    );
+  });
+
+  it("finds nothing in text without tests", () => {
+    assert.equal(findTestEvidenceInText("/repo/src/render.ts", "export const render = () => 1;\n"), null);
+    assert.equal(findTestEvidenceInText("/repo/crates/core/src/new.rs", "pub fn f() {}\n"), null);
+  });
+
+  it("stays out of the way for languages it does not model", () => {
+    assert.equal(findTestEvidenceInText("/repo/main.py", "import pytest\n"), null);
+  });
+});
+
 describe("isTrackedSource", () => {
   it("tracks only the languages whose test layout it understands", () => {
     assert.equal(isTrackedSource("/repo/crates/core/src/storage.rs"), true);
@@ -376,6 +425,41 @@ describe("tool_call handler", () => {
     return (path: string) =>
       handlers.get("tool_call")!({ toolName: "edit", input: { path } }, { cwd: "/repo" });
   }
+
+  /** Like `handler`, for a write that carries the new file's content. */
+  function writeHandler() {
+    const handlers = new Map<string, (event: unknown, ctx: unknown) => Promise<unknown>>();
+    defaultFactory({ on: (event: string, fn: never) => handlers.set(event, fn) } as never);
+    return (path: string, content: string) =>
+      handlers.get("tool_call")!({ toolName: "write", input: { path, content } }, { cwd: "/repo" });
+  }
+
+  it("does not block a new file that arrives with its own tests", async () => {
+    const root = fixture();
+    try {
+      const write = writeHandler();
+      assert.equal(await write(join(root, "crates/core/src/new.ts"), IN_SOURCE_TS), undefined);
+      assert.equal(
+        await write(join(root, "crates/core/src/new.rs"), "pub fn f() {}\n\n#[cfg(test)]\nmod tests {}\n"),
+        undefined,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks a new file whose content has no tests", async () => {
+    const root = fixture();
+    try {
+      const write = writeHandler();
+      const result = (await write(join(root, "crates/core/src/new.ts"), "export const f = 1;\n")) as {
+        block?: boolean;
+      };
+      assert.equal(result?.block, true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 
   it("does not demand a companion test for a Cypress spec", async () => {
     const ask = handler();
