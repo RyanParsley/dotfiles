@@ -19,7 +19,7 @@
     "npm:pi-opencode-provider",
     "npm:pi-hermes-memory"
   ],
-  "theme": "dark",
+  "theme": "nord",
   "tokenSpeed": {
     "display": "full"
   }
