@@ -11,9 +11,6 @@
   ],
   "httpIdleTimeoutMs": 900000,
   "lastChangelogVersion": "1.0.4",
-  "npmCommand": [
-    "/nix/store/6hbiyfa4gzcjr6bnr440nnwznlsaldlc-nodejs-22.23.2/bin/npm"
-  ],
   "packages": [
     "https://github.com/gsanhueza/pi-token-speed",
     "npm:pi-opencode-provider",
