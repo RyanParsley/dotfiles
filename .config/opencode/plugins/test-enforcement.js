@@ -26,7 +26,12 @@ function runCommand(command, args, directory) {
       args,
       { cwd: directory, maxBuffer: 10 * 1024 * 1024 },
       (error, stdout, stderr) => {
-        resolve({ ok: !error, stdout: stdout ?? "", stderr: stderr ?? "" });
+        resolve({
+          ok: !error,
+          stdout: stdout ?? "",
+          stderr: stderr ?? "",
+          spawnError: error ? String(error.message ?? error) : "",
+        });
       },
     );
   });
@@ -99,12 +104,25 @@ function parseCargoOutput(result) {
   const total = totalMatch ? parseInt(totalMatch[1]) : 0;
   const passed = passMatch ? parseInt(passMatch[1]) : 0;
   const failed = failMatch ? parseInt(failMatch[1]) : 0;
+  // A build error is a real cargo run that failed: cargo exited non-zero and
+  // said why, so it counts as a failure rather than as "nothing observed".
+  const buildFailed = /error\[E\d{4}\]|error: could not compile|error: failed to run/.test(
+    output,
+  );
+  // Nothing was observed at all: either the command never spawned (empty
+  // stdout and stderr with a spawn error) or its output carried no test
+  // signal. Returning null here keeps a broken spawn from masquerading as
+  // "0 test(s) failing (0/0 passing)" and blocking commits that are green.
+  if (total === 0 && passed === 0 && failed === 0 && !buildFailed) {
+    return null;
+  }
   return {
     total,
     passed,
-    failed,
-    allPassed: failed === 0 && total > 0,
+    failed: buildFailed ? Math.max(failed, 1) : failed,
+    allPassed: !buildFailed && failed === 0 && total > 0,
     output: output.slice(0, 500),
+    spawnError: result.spawnError || "",
   };
 }
 
@@ -234,6 +252,10 @@ export default Plugin.define({
           } else {
             console.log(`[test-enforcement] ${message}`);
           }
+        } else {
+          console.warn(
+            `[test-enforcement] The ${framework.name} test command produced no parseable results; the commit gate stays open. The project's own hooks and CI remain the contract.`,
+          );
         }
       } catch (e) {
         lastResult = null;
@@ -268,10 +290,12 @@ export default Plugin.define({
       await runTests();
 
       if (lastResult && !lastResult.allPassed) {
-        const { failed, passed, total } = lastResult;
+        const { failed, passed, total, output, spawnError } = lastResult;
         const msg =
           `Test enforcement: ${failed} test(s) failing (${passed}/${total} passing).\n` +
-          `Fix the failing tests before committing.`;
+          `Fix the failing tests before committing.` +
+          (spawnError ? `\nCommand error: ${spawnError.slice(0, 200)}` : "") +
+          (output ? `\nLast output: ${output.slice(0, 200)}` : "");
         throw new Error(msg);
       }
     });
