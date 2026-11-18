@@ -9,9 +9,10 @@
   // global file would override any allow an overlay adds.
   // https://opencode.ai/docs/policies/
   "policies": [
-    { "action": "provider.use", "resource": "*",        "effect": "deny" },
-    { "action": "provider.use", "resource": "opencode", "effect": "allow" },
-    { "action": "provider.use", "resource": "ollama",   "effect": "allow" }
+    { "action": "provider.use", "resource": "*",           "effect": "deny" },
+    { "action": "provider.use", "resource": "opencode",    "effect": "allow" },
+    { "action": "provider.use", "resource": "opencode-go", "effect": "allow" },
+    { "action": "provider.use", "resource": "ollama",      "effect": "allow" }
   ],
   // Home-only MCP servers. They live here rather than in the global config
   // because V2 replaces a whole server object on override, so the work
