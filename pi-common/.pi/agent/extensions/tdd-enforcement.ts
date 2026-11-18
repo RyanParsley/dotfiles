@@ -68,6 +68,8 @@ export function isTestPath(filePath: string): boolean {
 
 /** Languages whose test layout this guard can reason about. */
 export function isTrackedSource(filePath: string): boolean {
+  // Tool configuration such as `eslint.config.ts` is a build file, like Cargo.toml.
+  if (/\.config\.tsx?$/.test(basename(filePath))) return false;
   return filePath.endsWith(".rs") || filePath.endsWith(".ts") || filePath.endsWith(".tsx");
 }
 

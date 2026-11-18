@@ -403,6 +403,17 @@ describe("isTrackedSource", () => {
     assert.equal(isTrackedSource("/repo/packages/app/render.tsx"), true);
   });
 
+  it("stays out of the way of tool configuration written in TypeScript", () => {
+    for (const path of ["/repo/eslint.config.ts", "/repo/vitest.config.ts", "/repo/packages/web/vite.config.ts"]) {
+      assert.equal(isTrackedSource(path), false, `${path} is tool configuration`);
+    }
+  });
+
+  it("still tracks a module merely named config", () => {
+    assert.equal(isTrackedSource("/repo/src/config.ts"), true);
+    assert.equal(isTrackedSource("/repo/src/app-config.ts"), true);
+  });
+
   it("stays out of the way of build, docs and data files", () => {
     for (const path of [
       "/repo/crates/cerebro/Cargo.toml",
