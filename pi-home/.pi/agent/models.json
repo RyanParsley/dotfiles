@@ -3,7 +3,7 @@
     "ollama": {
       "api": "openai-completions",
       "apiKey": "ollama",
-      "baseUrl": "http://localhost:11434/v1",
+      "baseUrl": "http://127.0.0.1:11434/v1",
       "compat": {
         "repetition_penalty": 1.1,
         "supportsDeveloperRole": false,
@@ -32,17 +32,6 @@
           "contextWindow": 65536,
           "id": "gemma4:26b-64k",
           "name": "Gemma 4 26B (64k)",
-          "reasoning": true
-        },
-        {
-          "_launch": true,
-          "contextWindow": 32768,
-          "id": "qwen3.8:27b-mlx",
-          "input": [
-            "text",
-            "image"
-          ],
-          "name": "Qwen 3.8 27B (MLX, 32k)",
           "reasoning": true
         },
         {
@@ -112,6 +101,15 @@
           "contextWindow": 262144,
           "id": "kimi-k2.5:cloud",
           "name": "Kimi K2.5 (Cloud)",
+          "reasoning": true
+        },
+        {
+          "_launch": true,
+          "id": "qwen3.8:27b",
+          "input": [
+            "text",
+            "image"
+          ],
           "reasoning": true
         }
       ]

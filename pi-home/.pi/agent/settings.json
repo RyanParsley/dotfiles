@@ -1,7 +1,7 @@
 {
-  "defaultModel": "qwen3.8-flash",
-  "defaultProvider": "opencode-go",
-  "defaultThinkingLevel": "high",
+  "defaultModel": "qwen3.8:27b",
+  "defaultProvider": "ollama",
+  "defaultThinkingLevel": "max",
   "enabledModels": [
     "opencode-go/qwen3.8-flash",
     "opencode-go/kimi-k2.6",
@@ -9,10 +9,17 @@
     "opencode/*",
     "ollama/*"
   ],
-  "lastChangelogVersion": "0.87.1",
-  "packages": [
-    "npm:@ollama/pi-web-search",
-    "npm:pi-hermes-memory"
+  "httpIdleTimeoutMs": 900000,
+  "lastChangelogVersion": "1.0.4",
+  "npmCommand": [
+    "/nix/store/6hbiyfa4gzcjr6bnr440nnwznlsaldlc-nodejs-22.23.2/bin/npm"
   ],
-  "theme": "nord"
+  "packages": [
+    "https://github.com/gsanhueza/pi-token-speed",
+    "npm:pi-opencode-provider"
+  ],
+  "theme": "dark",
+  "tokenSpeed": {
+    "display": "full"
+  }
 }
