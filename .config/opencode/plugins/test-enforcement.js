@@ -54,7 +54,7 @@ const FRAMEWORKS = [
           ? "yarn"
           : "npm";
       const result = await runCommand(pkgManager, ["test"], directory);
-      return parseGenericOutput(result, "node");
+      return parseGenericOutput(result);
     },
     watchPatterns: [".test.", ".spec.", "test/", "tests/", "__tests__/"],
   },
@@ -63,7 +63,7 @@ const FRAMEWORKS = [
     files: ["pytest.ini", "pyproject.toml", "setup.py", "setup.cfg"],
     run: async (directory) => {
       const result = await runCommand("python", ["-m", "pytest"], directory);
-      return parseGenericOutput(result, "pytest");
+      return parseGenericOutput(result);
     },
     watchPatterns: ["test_", "_test.py", "tests/"],
   },
@@ -85,7 +85,7 @@ const FRAMEWORKS = [
         return parseCucumberOutput(result);
       }
       const result = await runCommand("bundle", ["exec", "rspec"], directory);
-      return parseGenericOutput(result, "rspec");
+      return parseGenericOutput(result);
     },
     watchPatterns: ["_spec.rb", ".feature", "features/"],
   },
@@ -140,24 +140,26 @@ function parseCucumberOutput(result) {
   };
 }
 
-function parseGenericOutput(result, label) {
-  const output = stringify(result);
-  // Heuristic: look for common pass/fail indicators
-  const failMatch =
-    output.match(/(\d+)\s+failed/) ||
-    output.match(/FAIL/) ||
-    output.match(/Error:/);
-  const passMatch =
-    output.match(/(\d+)\s+passed/) ||
-    output.match(/success/i) ||
-    output.match(/PASS/);
-  const failed = failMatch ? parseInt(failMatch[1]) || 1 : 0;
-  const passed = passMatch ? parseInt(passMatch[1]) || 1 : 0;
+function parseGenericOutput(result) {
+  const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
+  const plain = output.replace(/\x1b\[[0-9;]*m/g, "");
+  // Node's TAP and spec reporters use the same counters with different prefixes.
+  const nodeSummary = /^(#|ℹ) tests \d+\r?\n\1 suites \d+\r?\n\1 pass (\d+)\r?\n\1 fail (\d+)\r?$/m.exec(plain);
+  // Vitest/Jest report test counts separately from file counts. Logged fixture
+  // text such as "Loading chunk 123 failed" is not a runner summary.
+  const summary = /^[\t ]*Tests:?[\t ]+([^\n]*)/m.exec(plain)?.[1]
+    ?? /^[\t ]*(?:=+[\t ]*)?\d+[\t ]+(?:passed|passing|failed|examples?|tests?|specs?)\b[^\n]*/m.exec(plain)?.[0];
+  const count = (pattern) => Number.parseInt(pattern.exec(summary ?? "")?.[1] ?? "0", 10);
+  const failed = nodeSummary ? Number(nodeSummary[3])
+    : summary ? count(/(\d+)\s+(?:failed|failures?)\b/) : result.ok === true ? 0 : 1;
+  const examples = count(/(\d+)\s+examples?\b/);
+  const passed = nodeSummary ? Number(nodeSummary[2])
+    : count(/(\d+)\s+(?:passed|passing)\b/) || (examples ? Math.max(0, examples - failed) : 0);
   return {
     total: passed + failed,
     passed,
     failed,
-    allPassed: failed === 0 && passed > 0,
+    allPassed: result.ok === true && failed === 0 && passed > 0,
     output: output.slice(0, 500),
   };
 }
