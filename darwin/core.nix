@@ -3,6 +3,16 @@
   nixpkgs.hostPlatform = "aarch64-darwin";
   nixpkgs.config.allowUnfree = true;
   nixpkgs.overlays = [
+    (_final: prev: prev.lib.optionalAttrs
+      # Remove once nixpkgs-unstable includes af749a650d5a (gnuplot: Fix build on Darwin).
+      (inputs.nixpkgs.rev == "5845f98838c97f955775009bea141c8e442b692c")
+      {
+        gnuplot = prev.gnuplot.overrideAttrs (old: {
+          postInstall = ''
+            make -C docs install-info
+          '' + old.postInstall;
+        });
+      })
     (_final: prev: {
       zathuraPkgs = prev.zathuraPkgs.overrideScope (_zfinal: zprev: {
         zathura_core = zprev.zathura_core.overrideAttrs (old: {
