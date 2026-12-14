@@ -43,15 +43,25 @@ default:
 
 # === Nix-darwin ===
 
-# Apply nix-darwin configuration
+# Refresh flake.lock without building or activating either Mac
+update:
+    nix --extra-experimental-features "nix-command flakes" flake update
+
+# Build both Mac configurations from the current lock without activating
+build:
+    nix build --no-update-lock-file --no-link -L .#darwinConfigurations.Daddio-M4.system .#darwinConfigurations.MACX-410869RX.system
+
+# Apply this checkout's locked configuration to the current Mac and verify it
 switch:
-    sudo darwin-rebuild switch --flake ~/dotfiles
+    sudo darwin-rebuild switch --flake . --no-update-lock-file
     just verify-system
 
-# Update flake inputs and rebuild
-update:
-    nix --extra-experimental-features "nix-command flakes" flake update && just switch
+# Upgrade installed Homebrew packages separately from Nix
+update-brew:
     brew upgrade
+
+# Upgrade installed Cargo binaries separately from Nix
+update-cargo:
     cargo install-update -a
 
 # Verify cargo-llvm-cov with its matching Nix Rust/LLVM toolchain

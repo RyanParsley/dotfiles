@@ -21,6 +21,7 @@ In an effort to simplify my dotfile game, I've moved to a stow + nix-darwin appr
 
 4. Subsequent rebuilds (stow is now managed by nix):
    ```bash
+   cd ~/dotfiles
    just switch
    ```
 
@@ -30,6 +31,28 @@ In an effort to simplify my dotfile game, I've moved to a stow + nix-darwin appr
    cd ~/dotfiles && stow ghostty nvim yazi
    ```
 
+## Updating dependencies
+
+Run these steps from the checkout you intend to activate:
+
+```bash
+just update             # Refresh flake.lock only
+git diff -- flake.lock  # Review the new revisions
+just build              # Build both Mac configurations without sudo
+just switch             # Activate on this Mac and verify the running system
+```
+
+Keep the checkout unchanged between `just build` and `just switch`. Neither
+command refreshes the lockfile. If a build fails, stop before switching. Fix
+or discard the candidate in your worktree without changing the running system.
+The next activation removes the old nightly job that refreshed and switched
+unattended.
+
+Run `just update-brew` and `just update-cargo` separately when you want to
+upgrade installed Homebrew packages or Cargo binaries. Nix does not lock or
+roll back those upgrades. `just switch` still runs the configured Homebrew
+activation steps.
+
 ## OpenCode v2
 
 OpenCode v2 is installed through the official `anomalyco/tap/opencode-v2`
@@ -38,7 +61,7 @@ checksum-verified native release binary. It avoids the npm dependency build
 used by both nixpkgs and OpenCode's upstream Nix flake.
 
 Do not also install OpenCode through Nix, npm, mise or the curl installer.
-`just switch` installs the formula; `just update` also runs `brew upgrade`.
+`just switch` installs the formula. `just update-brew` upgrades it.
 Homebrew owns updates, and OpenCode's self-updater is disabled. The version
 follows the Homebrew tap, not `flake.lock`.
 
