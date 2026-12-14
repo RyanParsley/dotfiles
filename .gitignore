@@ -1,5 +1,6 @@
 .DS_Store
 .aider*
+/.claude/hooks/size-guard-skip-sessions
 .config/fish/conf.d/fish_frozen_key_bindings.fish
 .config/fish/conf.d/fish_frozen_theme.fish
 .config/opencode/node_modules

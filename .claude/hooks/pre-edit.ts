@@ -4,6 +4,9 @@
  *
  * - File size guard: the decision from Pi's file-size-guard.ts. It blocks growth of
  *   code past 300 lines, asks before editing code already over it, and skips tests.
+ *   To opt out for a session, put its session ID on its own line in
+ *   ~/.claude/hooks/size-guard-skip-sessions. Remove the line to restore the size
+ *   check. The TDD and prose guards still run.
  * - TDD guard: reuses tdd-enforcement.ts from the Pi extensions.
  * - Anthropomorphism guard: reuses anthropomorphism-guard's checker on prose files, the
  *   same scope as its OpenCode adapter (.md, .mdx, .txt).
@@ -21,6 +24,18 @@ import * as size from "../../pi-common/.pi/agent/extensions/file-size-guard.ts";
 const language = await import(join(homedir(), "Projects/anthropomorphism-guard/src/check.mjs"));
 
 const PROSE_FILE = /\.(?:md|mdx|txt)$/i;
+
+const SIZE_GUARD_SKIP_FILE = join(homedir(), ".claude/hooks/size-guard-skip-sessions");
+
+function sizeGuardSkipped(sessionId: unknown): boolean {
+  if (typeof sessionId !== "string" || sessionId === "") return false;
+  try {
+    return readFileSync(SIZE_GUARD_SKIP_FILE, "utf8").split("\n").some((line) => line.trim() === sessionId);
+  } catch {
+    // Missing or unreadable local configuration leaves the size guard active.
+    return false;
+  }
+}
 
 function block(reason: string): never {
   console.error(reason);
@@ -97,7 +112,7 @@ if (!filePath) process.exit(0);
 const cwd: string = input.cwd ?? process.cwd();
 const sourcePath = tdd.resolveSourcePath(cwd, filePath);
 const { before, after } = textAround(sourcePath, toolName, toolInput);
-const sizeQuestion = checkFileSize(sourcePath, before, after);
+const sizeQuestion = sizeGuardSkipped(input.session_id) ? null : checkFileSize(sourcePath, before, after);
 checkTestSurface(cwd, filePath, after);
 checkProse(filePath, toolName, toolInput);
 if (sizeQuestion) {

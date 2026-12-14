@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { runHook, tempDir, write } from "./test-support.test.ts";
 
 const edit = (filePath: string, extra: Record<string, unknown> = {}) =>
@@ -90,6 +93,53 @@ describe("file size", () => {
     const run = writeTool(`${tempDir()}/new.go`, lines(301));
     expect(run.code).toBe(2);
     expect(run.stderr).toContain("past 300 lines");
+  });
+
+  function writeWithSession(file: string, content: string, sessionId?: string, listIsDirectory = false) {
+    const home = tempDir();
+    try {
+      mkdirSync(join(home, "Projects"));
+      symlinkSync(join(homedir(), "Projects/anthropomorphism-guard"), join(home, "Projects/anthropomorphism-guard"));
+      const skipList = ".claude/hooks/size-guard-skip-sessions";
+      if (listIsDirectory) mkdirSync(join(home, skipList), { recursive: true });
+      else write(home, skipList, "other-session\n  opted-out  \r\n");
+      return runHook("pre-edit.ts", {
+        hook_event_name: "PreToolUse",
+        tool_name: "Write",
+        tool_input: { file_path: join(home, "repo", file), content },
+        cwd: join(home, "repo"),
+        session_id: sessionId,
+      }, { ...process.env, HOME: home });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+
+  test("skips the size check only for an exact match in the session list", () => {
+    expect(writeWithSession("big.go", lines(301), "opted-out").code).toBe(0);
+    for (const sessionId of ["opted", undefined]) {
+      const run = writeWithSession("big.go", lines(301), sessionId);
+      expect(run.code).toBe(2);
+      expect(run.stderr).toContain("past 300 lines");
+    }
+  });
+
+  test("keeps the size guard active when the session list cannot be read", () => {
+    const run = writeWithSession("big.go", lines(301), "opted-out", true);
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("past 300 lines");
+  });
+
+  test("still requires a test surface for an opted-out session", () => {
+    const run = writeWithSession("src/untested.ts", "// fixture\n".repeat(301), "opted-out");
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("No test surface");
+  });
+
+  test("still checks prose for an opted-out session", () => {
+    const run = writeWithSession("notes.md", "Claude thinks the tests pass.", "opted-out");
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("Language check");
   });
 
   test("allows editing a code file that stays at the limit", () => {

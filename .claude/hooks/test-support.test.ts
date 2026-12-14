@@ -14,8 +14,9 @@ export interface HookRun {
   stderr: string;
 }
 
-export function runHook(script: string, input: unknown): HookRun {
+export function runHook(script: string, input: unknown, env = process.env): HookRun {
   const proc = Bun.spawnSync(["bun", join(import.meta.dir, script)], {
+    env,
     stdin: new TextEncoder().encode(JSON.stringify(input)),
     stdout: "pipe",
     stderr: "pipe",
