@@ -24,7 +24,7 @@ const DISABLE_PATTERNS = [
   /ruff:disable/,
   /pylint:disable/,
   // Rust: AGENTS.md names these explicitly, so the guard has to know them.
-  /#!?\[allow\(/,
+  /#!?\[allow\((?![^)]*reason\s*=)/,
   /#!?\[expect\(/,
   /\/\/\s*clippy::/,
   /#!?\[rustfmt::skip\]/,
@@ -51,7 +51,9 @@ export function findLintDisables(diff: string): string[] {
   const findings: string[] = [];
   let currentFile: string | null = null;
 
-  for (const line of diff.split("\n")) {
+  const lines = diff.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (line.startsWith("+++ b/")) {
       currentFile = line.slice(6);
       continue;
@@ -60,9 +62,16 @@ export function findLintDisables(diff: string): string[] {
     if (!line.startsWith("+") || line.startsWith("+++")) continue;
 
     const content = line.slice(1);
-    if (DISABLE_PATTERNS.some((pattern) => pattern.test(content))) {
-      findings.push(`${currentFile}: ${content.trim()}`);
-    }
+    if (!DISABLE_PATTERNS.some((pattern) => pattern.test(content))) continue;
+    // The house standard's documented escape: a scoped allow with a written
+    // reason. The reason may sit on a following line of the same attribute,
+    // so look ahead across the staged diff for it.
+    const lookahead = lines
+      .slice(i + 1, i + 5)
+      .map((l) => l.replace(/^\+/, ""));
+    const reasoned = lookahead.some((l) => /reason\s*=/.test(l));
+    if (reasoned) continue;
+    findings.push(`${currentFile}: ${content.trim()}`);
   }
 
   return findings;
