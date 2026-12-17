@@ -1,7 +1,18 @@
 {
-  "defaultModel": "qwen3.8:27b",
+  "defaultModel": "qwen4:latest",
   "defaultProvider": "ollama",
   "defaultThinkingLevel": "max",
+  "modelThinkingLevels": {
+    "ollama/qwen4:latest": "high"
+  },
+  "compaction": {
+    "modelOverrides": {
+      "ollama/qwen4:latest": {
+        "reserveTokens": 16384,
+        "keepRecentTokens": 32768
+      }
+    }
+  },
   "enabledModels": [
     "opencode-go/qwen3.8-flash",
     "opencode-go/kimi-k2.6",
@@ -10,11 +21,12 @@
     "ollama/*"
   ],
   "httpIdleTimeoutMs": 900000,
-  "lastChangelogVersion": "1.0.4",
+  "lastChangelogVersion": "1.8.0",
   "packages": [
     "https://github.com/gsanhueza/pi-token-speed",
     "npm:pi-opencode-provider",
-    "npm:pi-hermes-memory"
+    "npm:pi-hermes-memory",
+    "npm:@ollama/pi-web-search"
   ],
   "theme": "nord",
   "tokenSpeed": {
