@@ -19,6 +19,14 @@
       "type": "local",
       "command": ["adrs", "mcp", "serve"],
       "enabled": true
+    },
+    "solidcraft": {
+      "command": [
+        "/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli",
+        "mcp"
+      ],
+      "enabled": true,
+      "type": "local"
     }
   },
   "provider": {

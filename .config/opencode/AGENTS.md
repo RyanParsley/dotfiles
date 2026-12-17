@@ -64,6 +64,14 @@ package.edition = "2024"
 
 Use shell for trivial command composition. Create a full Cargo project only when the script needs reuse, tests, or enough code to justify project structure. If the Rust script path is unavailable, report that constraint before choosing a fallback.
 
+## No Tailwind
+
+Never introduce Tailwind (or any utility-class CSS framework) — the owner
+hates it. Prefer semantic HTML elements (`header`, `main`, `section`,
+`article`, proper headings, lists) as the primary structure, with small
+hand-written CSS only when visual styling is actually requested. Class-name
+soup without a stylesheet behind it is a bug, not a shortcut.
+
 ## Option over sentinel values
 
 `Option<f64>` over `0.0` as a sentinel, `Option<String>` over `""`,
