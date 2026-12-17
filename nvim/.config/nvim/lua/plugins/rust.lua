@@ -23,6 +23,12 @@ return {
                                     allFeatures = true,
                                     loadOutDirsFromCheck = true,
                                 },
+                                -- Diagnostics come from bacon-ls (clippy via bacon).
+                                -- Disabling both the native ones and the cargo
+                                -- check flycheck keeps rust-analyzer from
+                                -- publishing a second copy of the same errors.
+                                diagnostics = { enable = false },
+                                checkOnSave = false,
                                 inlayHints = {
                                     typeHints = { enable = true },
                                     parameterHints = { enable = true },

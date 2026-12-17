@@ -262,6 +262,16 @@ return {
             vim.lsp.config('nixd', { capabilities = capabilities })
             vim.lsp.enable 'nixd'
 
+            -- bacon-ls turns the `.bacon-locations` export written by the bacon
+            -- `bacon-ls` job into diagnostics, and runs that job itself.
+            -- Cargo.lock takes priority over Cargo.toml so the workspace root is
+            -- the root, not the nearest day-*/ directory which has no export.
+            vim.lsp.config('bacon_ls', {
+                capabilities = capabilities,
+                root_markers = { 'Cargo.lock', '.bacon-locations' },
+            })
+            vim.lsp.enable 'bacon_ls'
+
             -- LSP keymaps
             vim.keymap.set('n', 'K', vim.lsp.buf.hover, { desc = 'Show LSP hover information' })
             vim.keymap.set('n', '<leader>gd', vim.lsp.buf.definition, { desc = 'Go to definition' })
